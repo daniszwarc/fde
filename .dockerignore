@@ -1,0 +1,9 @@
+node_modules
+data
+test
+.claude
+.git
+*.md
+fetch.ts
+companies.json
+jobs.json

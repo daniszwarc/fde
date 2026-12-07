@@ -1,0 +1,173 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { AI_BODY_MIN_MENTIONS, aiBodySignal, classify, familyOf } from "../src/classify.ts";
+import { matchLocation } from "../src/location.ts";
+import type { Category, Family } from "../src/types.ts";
+
+type Fixture = { company: string; title: string; location: string; category: string };
+const fixtures: Fixture[] = JSON.parse(readFileSync(new URL("./fixtures/jobs.json", import.meta.url), "utf8")).jobs;
+
+// Expected result for every one of the 29 real jobs from the first run, keyed by "company|trimmed title".
+// Fixtures carry no description text, so body-dependent rules are tested separately below with synthetic bodies.
+// [family, category, isIntern]
+const E: Record<string, [Family, Category, boolean]> = {
+  // Cohere (aiNative)
+  "Cohere|Member of Technical Staff, Multimodal AI": ["engineering", "ai-engineer", false],
+  "Cohere|Member of Technical Staff, Integration/RL Team (Research Engineer)": ["engineering", "ai-company", false],
+  "Cohere|Forward Deployed Engineer, Infrastructure Specialist (North America)": ["fde", "fde", false],
+  "Cohere|Member of Technical Staff, Agent Code": ["engineering", "ai-company", false],
+  "Cohere|Member of Technical Staff - Sovereign AI": ["engineering", "ai-engineer", false],
+  "Cohere|Forward Deployed Engineer, Sovereign AI": ["fde", "fde", false],
+  "Cohere|Product Manager, Agent Harness & Modelling": ["product-or-program", null, false],
+  "Cohere|Staff Software Engineer, Agentic Analytics": ["engineering", "ai-engineer", false],
+  "Cohere|Machine Learning Intern/Co-op  (Winter 2027)": ["engineering", "ai-engineer", true],
+  "Cohere|Technical Program Manager, AI Delivery for Public Sector & Defence, Canada": ["product-or-program", null, false],
+  "Cohere|Staff/Senior Staff Software Engineer, Agent Infrastructure": ["engineering", "ai-company", false],
+  "Cohere|Member of Technical Staff, Agentic Environments": ["engineering", "ai-engineer", false],
+  "Cohere|Adoption Specialist - Infrastructure & Agentic": ["other", null, false],
+  "Cohere|Technical Program Manager, AI Delivery": ["product-or-program", null, false],
+  "Cohere|Software Engineer, Security": ["engineering", null, false], // false positive found in run 1
+  "Cohere|Senior Staff Data Engineer": ["engineering", null, false], // false positive found in run 1
+  "Cohere|Forward Deployed Engineer, Inference": ["fde", "fde", false],
+  "Cohere|Software Engineer, ML Workload Platform": ["engineering", "ai-engineer", false],
+  // Wealthsimple
+  "Wealthsimple|Agent(e), Opérations de l'expérience client – Télétravail (CDD)": ["other", null, false], // customer service, run 1 bug
+  "Wealthsimple|Agent(e), Opérations de l'expérience client - Toronto - Hybride (Contrat à durée déterminée)": ["other", null, false],
+  "Wealthsimple|Staff Software Engineer, ML Platform": ["engineering", "ai-engineer", false],
+  "Wealthsimple|Sr Data Scientist, Finance, Brokerage & Market Risk": ["data-science", null, false],
+  "Wealthsimple|Marketing Automation Developer (18-month contract)": ["engineering", null, false], // false positive found in run 1
+  "Wealthsimple|Senior Data Scientist, Growth Data": ["data-science", null, false],
+  "Wealthsimple|Senior Security Incident Response Developer": ["engineering", null, false], // false positive found in run 1
+  "Wealthsimple|Senior Data Scientist, Banking Data": ["data-science", null, false],
+  "Wealthsimple|Senior Software Developer, Agentic Acceleration": ["engineering", "ai-engineer", false],
+  // Faire
+  "Faire (control, big Greenhouse board)|Senior Applied ML/AI Scientist - Search": ["engineering", "ai-engineer", false],
+  "Faire (control, big Greenhouse board)|Senior Engineering Manager - Analytics Platform": ["engineering", null, false], // false positive found in run 1
+};
+
+const key = (f: Fixture) => `${f.company}|${f.title.trim()}`;
+
+test("fixtures: every real job from the first run has an explicit expectation", () => {
+  assert.equal(fixtures.length, 29);
+  const missing = fixtures.filter((f) => !(key(f) in E)).map(key);
+  assert.deepEqual(missing, [], "add expectations for new fixture rows");
+  assert.equal(Object.keys(E).length, fixtures.length, "expectation table has entries not in the fixtures");
+});
+
+for (const f of fixtures) {
+  test(`fixtures: ${f.company.split(" ")[0]} · ${f.title.trim()}`, () => {
+    const [family, category, isIntern] = E[key(f)]!;
+    const aiNative = f.company === "Cohere";
+    assert.deepEqual(classify({ title: f.title, body: "", aiNative }), { family, category, isIntern });
+  });
+}
+
+test("fixtures: every real job is still recognised as Canadian by the stricter location matcher", () => {
+  for (const f of fixtures) {
+    assert.equal(matchLocation([f.location]).canadian, true, `${f.title.trim()} @ ${f.location}`);
+  }
+});
+
+test("fixtures: the Wealthsimple 'Remote (Canada)' roles are tagged remote", () => {
+  const ws = fixtures.find((f) => f.title.startsWith("Staff Software Engineer, ML Platform"))!;
+  assert.equal(matchLocation([ws.location]).remote, true);
+});
+
+// ---- body-dependent rules (ai-dev), non-AI-native company -----------------------------------------------
+
+const heavyAi =
+  "We build with LLMs and generative AI. You will design RAG pipelines, write prompt engineering guides, " +
+  "evaluate OpenAI and Anthropic models, and ship AI agents with LangChain. Machine learning experience is a plus.";
+const oneMention = "Our company is exploring how an LLM might help support staff someday.";
+
+test("ai-dev: needs several AI mentions, not just one", () => {
+  assert.equal(aiBodySignal(oneMention).mentions < AI_BODY_MIN_MENTIONS, true);
+  assert.equal(classify({ title: "Backend Developer", body: oneMention, aiNative: false }).category, null);
+  assert.equal(classify({ title: "Backend Developer", body: heavyAi, aiNative: false }).category, "ai-dev");
+});
+
+test("ai-dev: many mentions of one single term is not enough (needs distinct terms)", () => {
+  const body = "llm llm llm llm llm llm llm";
+  assert.equal(classify({ title: "Backend Developer", body, aiNative: false }).category, null);
+});
+
+for (const title of [
+  "Security Engineer",
+  "Senior Security Incident Response Developer",
+  "Senior Data Engineer",
+  "Marketing Automation Developer (18-month contract)",
+  "Senior Engineering Manager - Analytics Platform",
+  "Customer Support Engineer",
+  "QA Engineer",
+  "DevOps Engineer",
+]) {
+  test(`ai-dev: "${title}" stays untagged even with an AI-heavy description`, () => {
+    assert.equal(classify({ title, body: heavyAi, aiNative: false }).category, null);
+  });
+}
+
+test("ai-company: AI-native companies skip the body check but keep title exclusions", () => {
+  const c = (title: string) => classify({ title, body: "", aiNative: true }).category;
+  assert.equal(c("Backend Engineer"), "ai-company");
+  assert.equal(c("Member of Technical Staff"), "ai-company");
+  assert.equal(c("Security Engineer"), null);
+  assert.equal(c("Data Engineer"), null);
+  assert.equal(c("Engineering Manager, Inference"), null);
+});
+
+// ---- family rules ---------------------------------------------------------------------------------------
+
+const families: [string, Family][] = [
+  ["Member of Technical Staff", "engineering"], // explicitly requested
+  ["Member of Technical Staff, Inference", "engineering"],
+  ["Software Engineering Intern", "engineering"],
+  ["Director of Engineering", "engineering"],
+  ["Forward Deployed Engineer", "fde"],
+  ["Deployment Strategist", "fde"],
+  ["Customer Engineer, AI", "fde"],
+  ["Sales Engineer", "other"],
+  ["Solutions Engineer, AI", "other"],
+  ["Customer Success Engineer", "other"],
+  ["Sales Engineering Manager", "other"],
+  ["Recruiter, Engineering", "other"],
+  ["Engineering Program Manager", "product-or-program"],
+  ["Principal Product Manager, Platform", "product-or-program"],
+  ["Data Product Manager", "product-or-program"],
+  ["Data Scientist, Product Analytics", "data-science"],
+  ["Research Scientist, Language Models", "engineering"],
+  ["Customer Service Agent", "other"],
+  ["Agent(e) du service à la clientèle", "other"],
+];
+for (const [title, family] of families) {
+  test(`family: "${title}" -> ${family}`, () => assert.equal(familyOf(title), family));
+}
+
+test("AI title: bare 'agent' no longer matches, but agentic / AI agent do", () => {
+  const cat = (title: string) => classify({ title, body: "", aiNative: false }).category;
+  assert.equal(cat("Software Engineer, Agent Infrastructure"), null);
+  assert.equal(cat("Software Engineer, Agentic Workflows"), "ai-engineer");
+  assert.equal(cat("Software Engineer, AI Agents"), "ai-engineer");
+});
+
+test("AI title: word boundaries (no match inside other words)", () => {
+  const cat = (title: string) => classify({ title, body: "", aiNative: false }).category;
+  assert.equal(cat("Software Engineer, HTML Email"), null); // "ml" inside HTML
+  assert.equal(cat("Software Engineer, Maintenance"), null); // "ai" inside Maintenance
+  assert.equal(cat("Software Engineer, ML"), "ai-engineer");
+});
+
+test("isIntern: intern, internship, co-op, stagiaire; not 'internal' or 'international'", () => {
+  const intern = (title: string) => classify({ title, body: "", aiNative: false }).isIntern;
+  assert.equal(intern("Software Engineering Intern"), true);
+  assert.equal(intern("Software Developer Co-op"), true);
+  assert.equal(intern("Stagiaire en développement logiciel"), true);
+  assert.equal(intern("Internal Tools Engineer"), false);
+  assert.equal(intern("International Payments Engineer"), false);
+});
+
+test("non-engineering families never get an AI category (they are stored, filtered at read time)", () => {
+  assert.deepEqual(classify({ title: "Senior Data Scientist, AI", body: heavyAi, aiNative: true }), {
+    family: "data-science", category: null, isIntern: false,
+  });
+});

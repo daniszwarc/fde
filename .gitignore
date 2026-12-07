@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+# Claude Code local state (contains a memory database)
+.claude/
+# Runtime data: only the company list is source-controlled
+data/*
+!data/companies.json

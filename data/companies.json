@@ -1,0 +1,5 @@
+[
+  { "name": "Cohere", "ats": "ashby", "slug": "cohere", "aiNative": true },
+  { "name": "Wealthsimple", "ats": "ashby", "slug": "wealthsimple" },
+  { "name": "Faire", "ats": "greenhouse", "slug": "faire" }
+]

@@ -1,0 +1,295 @@
+{
+  "generatedAt": "2026-12-07T11:59:30.452Z",
+  "jobs": [
+    {
+      "company": "Cohere",
+      "ats": "ashby",
+      "id": "443368a3-6276-4b90-9671-27fed40fd6d2",
+      "title": "Member of Technical Staff, Multimodal AI",
+      "location": "San Francisco | New York | San Francisco | Paris | Toronto | Montreal",
+      "url": "https://jobs.ashbyhq.com/cohere/443368a3-6276-4b90-9671-27fed40fd6d2",
+      "postedAt": "2024-12-03T14:25:43.571+00:00",
+      "category": "ai-engineer"
+    },
+    {
+      "company": "Cohere",
+      "ats": "ashby",
+      "id": "e9ef9420-88e5-403b-82e8-1c36fa010d4d",
+      "title": "Member of Technical Staff, Integration/RL Team (Research Engineer)",
+      "location": "Paris | London | New York | Toronto | Montreal",
+      "url": "https://jobs.ashbyhq.com/cohere/e9ef9420-88e5-403b-82e8-1c36fa010d4d",
+      "postedAt": "2025-08-19T11:26:00.999+00:00",
+      "category": "ai-dev"
+    },
+    {
+      "company": "Cohere",
+      "ats": "ashby",
+      "id": "be48aafc-9610-4ebd-8414-a0722a3cd59a",
+      "title": "Forward Deployed Engineer, Infrastructure Specialist (North America)",
+      "location": "Toronto | Canada | Vancouver | Ottawa | Montreal",
+      "url": "https://jobs.ashbyhq.com/cohere/be48aafc-9610-4ebd-8414-a0722a3cd59a",
+      "postedAt": "2026-10-30T21:56:46.180+00:00",
+      "category": "fde"
+    },
+    {
+      "company": "Cohere",
+      "ats": "ashby",
+      "id": "70a8dc77-ac84-4790-aff6-13b4dcd4554a",
+      "title": "Member of Technical Staff, Agent Code",
+      "location": "London | Europe | New York | Paris | Toronto",
+      "url": "https://jobs.ashbyhq.com/cohere/70a8dc77-ac84-4790-aff6-13b4dcd4554a",
+      "postedAt": "2025-09-16T09:12:49.383+00:00",
+      "category": "ai-engineer"
+    },
+    {
+      "company": "Cohere",
+      "ats": "ashby",
+      "id": "b9306620-a110-46b5-b4c4-7363e1d03a8d",
+      "title": "Member of Technical Staff - Sovereign AI",
+      "location": "Canada | Toronto",
+      "url": "https://jobs.ashbyhq.com/cohere/b9306620-a110-46b5-b4c4-7363e1d03a8d",
+      "postedAt": "2025-11-12T14:58:28.312+00:00",
+      "category": "ai-engineer"
+    },
+    {
+      "company": "Cohere",
+      "ats": "ashby",
+      "id": "556467eb-3dc8-46e2-b015-277872210997",
+      "title": "Forward Deployed Engineer, Sovereign AI",
+      "location": "Ottawa | Canada | Vancouver | Toronto",
+      "url": "https://jobs.ashbyhq.com/cohere/556467eb-3dc8-46e2-b015-277872210997",
+      "postedAt": "2026-09-01T22:27:25.938+00:00",
+      "category": "fde"
+    },
+    {
+      "company": "Cohere",
+      "ats": "ashby",
+      "id": "1d1b300d-254b-48c4-958f-99c6b907f295",
+      "title": "Product Manager, Agent Harness & Modelling",
+      "location": "Toronto | London | New York | Montreal",
+      "url": "https://jobs.ashbyhq.com/cohere/1d1b300d-254b-48c4-958f-99c6b907f295",
+      "postedAt": "2026-03-18T12:51:38.273+00:00",
+      "category": "ai-engineer"
+    },
+    {
+      "company": "Cohere",
+      "ats": "ashby",
+      "id": "39cab400-c976-41d9-9002-880ac6985b64",
+      "title": "Staff Software Engineer, Agentic Analytics",
+      "location": "United States | San Francisco | Canada | New York | Ottawa | Toronto | Montreal",
+      "url": "https://jobs.ashbyhq.com/cohere/39cab400-c976-41d9-9002-880ac6985b64",
+      "postedAt": "2026-11-09T18:42:43.613+00:00",
+      "category": "ai-engineer"
+    },
+    {
+      "company": "Cohere",
+      "ats": "ashby",
+      "id": "36d1f52f-8270-4652-adf5-5303a0ff341b",
+      "title": "Machine Learning Intern/Co-op  (Winter 2027)",
+      "location": "Canada | Europe | United States | United Kingdom",
+      "url": "https://jobs.ashbyhq.com/cohere/36d1f52f-8270-4652-adf5-5303a0ff341b",
+      "postedAt": "2026-05-13T17:16:14.014+00:00",
+      "category": "ai-engineer"
+    },
+    {
+      "company": "Cohere",
+      "ats": "ashby",
+      "id": "01a34bc3-6421-4af2-bf5b-f42e98155dda",
+      "title": "Technical Program Manager, AI Delivery for Public Sector & Defence, Canada ",
+      "location": "Ottawa | Toronto | Montreal",
+      "url": "https://jobs.ashbyhq.com/cohere/01a34bc3-6421-4af2-bf5b-f42e98155dda",
+      "postedAt": "2026-09-03T21:06:53.050+00:00",
+      "category": "ai-engineer"
+    },
+    {
+      "company": "Cohere",
+      "ats": "ashby",
+      "id": "529b2dd6-4be3-49db-97cd-781f4897540b",
+      "title": "Staff/Senior Staff Software Engineer, Agent Infrastructure",
+      "location": "Toronto | Canada | United States",
+      "url": "https://jobs.ashbyhq.com/cohere/529b2dd6-4be3-49db-97cd-781f4897540b",
+      "postedAt": "2026-10-22T01:52:35.722+00:00",
+      "category": "ai-engineer"
+    },
+    {
+      "company": "Cohere",
+      "ats": "ashby",
+      "id": "8878b0d0-7d88-4ee9-bc17-b0dd237e39a0",
+      "title": "Member of Technical Staff, Agentic Environments ",
+      "location": "Europe | Canada | New York",
+      "url": "https://jobs.ashbyhq.com/cohere/8878b0d0-7d88-4ee9-bc17-b0dd237e39a0",
+      "postedAt": "2026-08-13T10:09:34.228+00:00",
+      "category": "ai-engineer"
+    },
+    {
+      "company": "Cohere",
+      "ats": "ashby",
+      "id": "dc881634-ca66-46e5-90ff-43ad83080de2",
+      "title": "Adoption Specialist - Infrastructure & Agentic ",
+      "location": "Toronto | Europe | Canada | London | United States | New York | United Kingdom | Atlanta",
+      "url": "https://jobs.ashbyhq.com/cohere/dc881634-ca66-46e5-90ff-43ad83080de2",
+      "postedAt": "2026-11-09T22:25:20.366+00:00",
+      "category": "ai-engineer"
+    },
+    {
+      "company": "Cohere",
+      "ats": "ashby",
+      "id": "41cb2a12-e33a-4368-a9f8-0ae0d19c023e",
+      "title": "Technical Program Manager, AI Delivery",
+      "location": "Canada",
+      "url": "https://jobs.ashbyhq.com/cohere/41cb2a12-e33a-4368-a9f8-0ae0d19c023e",
+      "postedAt": "2026-11-17T13:48:48.156+00:00",
+      "category": "ai-engineer"
+    },
+    {
+      "company": "Cohere",
+      "ats": "ashby",
+      "id": "a10a96b5-f772-466d-9297-f021f78ca9c0",
+      "title": "Software Engineer, Security",
+      "location": "Toronto | San Francisco | Canada | United States | New York | Montreal",
+      "url": "https://jobs.ashbyhq.com/cohere/a10a96b5-f772-466d-9297-f021f78ca9c0",
+      "postedAt": "2026-09-17T19:46:04.566+00:00",
+      "category": "ai-dev"
+    },
+    {
+      "company": "Cohere",
+      "ats": "ashby",
+      "id": "4ef5101e-b083-49cd-808a-54c754d159e5",
+      "title": "Senior Staff Data Engineer",
+      "location": "United States | San Francisco | Canada | New York | Ottawa | Toronto | Montreal",
+      "url": "https://jobs.ashbyhq.com/cohere/4ef5101e-b083-49cd-808a-54c754d159e5",
+      "postedAt": "2026-10-22T10:15:04.365+00:00",
+      "category": "ai-dev"
+    },
+    {
+      "company": "Cohere",
+      "ats": "ashby",
+      "id": "8df498e9-aba8-487f-80ba-362b492bad09",
+      "title": "Forward Deployed Engineer, Inference ",
+      "location": "United States | Canada",
+      "url": "https://jobs.ashbyhq.com/cohere/8df498e9-aba8-487f-80ba-362b492bad09",
+      "postedAt": "2026-10-28T21:49:48.769+00:00",
+      "category": "fde"
+    },
+    {
+      "company": "Cohere",
+      "ats": "ashby",
+      "id": "8f60b8e2-55b9-4258-a4cc-813273161f97",
+      "title": "Software Engineer, ML Workload Platform",
+      "location": "Canada | United States",
+      "url": "https://jobs.ashbyhq.com/cohere/8f60b8e2-55b9-4258-a4cc-813273161f97",
+      "postedAt": "2026-11-06T15:27:08.011+00:00",
+      "category": "ai-engineer"
+    },
+    {
+      "company": "Wealthsimple",
+      "ats": "ashby",
+      "id": "f4b08544-3e5f-4281-a26f-f536e58abd2b",
+      "title": "Agent(e), Opérations de l'expérience client – Télétravail (CDD)",
+      "location": "Remote (Canada)",
+      "url": "https://jobs.ashbyhq.com/wealthsimple/f4b08544-3e5f-4281-a26f-f536e58abd2b",
+      "postedAt": "2026-05-02T04:37:10.525+00:00",
+      "category": "ai-engineer"
+    },
+    {
+      "company": "Wealthsimple",
+      "ats": "ashby",
+      "id": "823abbcd-fbd3-4e35-b25c-def2b1764a22",
+      "title": "Agent(e), Opérations de l'expérience client - Toronto - Hybride (Contrat à durée déterminée)",
+      "location": "Toronto Headquarters",
+      "url": "https://jobs.ashbyhq.com/wealthsimple/823abbcd-fbd3-4e35-b25c-def2b1764a22",
+      "postedAt": "2026-05-02T04:34:40.885+00:00",
+      "category": "ai-engineer"
+    },
+    {
+      "company": "Wealthsimple",
+      "ats": "ashby",
+      "id": "c51f3ae9-5861-44e7-ab04-264a135910a1",
+      "title": "Staff Software Engineer, ML Platform",
+      "location": "Remote (Canada)",
+      "url": "https://jobs.ashbyhq.com/wealthsimple/c51f3ae9-5861-44e7-ab04-264a135910a1",
+      "postedAt": "2026-11-25T20:18:08.282+00:00",
+      "category": "ai-engineer"
+    },
+    {
+      "company": "Wealthsimple",
+      "ats": "ashby",
+      "id": "6f8ab2cd-3426-4e9e-bc53-2b5534a29601",
+      "title": "Sr Data Scientist, Finance, Brokerage & Market Risk",
+      "location": "Remote (Canada)",
+      "url": "https://jobs.ashbyhq.com/wealthsimple/6f8ab2cd-3426-4e9e-bc53-2b5534a29601",
+      "postedAt": "2026-08-14T19:54:03.506+00:00",
+      "category": "ai-engineer"
+    },
+    {
+      "company": "Wealthsimple",
+      "ats": "ashby",
+      "id": "ffa5e79d-f585-428a-a916-930450533fb5",
+      "title": "Marketing Automation Developer (18-month contract)",
+      "location": "Remote (Canada)",
+      "url": "https://jobs.ashbyhq.com/wealthsimple/ffa5e79d-f585-428a-a916-930450533fb5",
+      "postedAt": "2026-10-08T15:04:20.599+00:00",
+      "category": "ai-dev"
+    },
+    {
+      "company": "Wealthsimple",
+      "ats": "ashby",
+      "id": "5fd80e67-350e-42ae-a329-4af4b77d2c72",
+      "title": "Senior Data Scientist, Growth Data ",
+      "location": "Remote (Canada)",
+      "url": "https://jobs.ashbyhq.com/wealthsimple/5fd80e67-350e-42ae-a329-4af4b77d2c72",
+      "postedAt": "2026-10-05T14:50:46.813+00:00",
+      "category": "ai-engineer"
+    },
+    {
+      "company": "Wealthsimple",
+      "ats": "ashby",
+      "id": "1c468e02-4abf-452a-8952-aa5082b7157a",
+      "title": "Senior Security Incident Response Developer",
+      "location": "Remote (Canada)",
+      "url": "https://jobs.ashbyhq.com/wealthsimple/1c468e02-4abf-452a-8952-aa5082b7157a",
+      "postedAt": "2026-10-30T17:35:26.233+00:00",
+      "category": "ai-dev"
+    },
+    {
+      "company": "Wealthsimple",
+      "ats": "ashby",
+      "id": "5ad17d9a-fb95-4978-a26f-8382e5a4a892",
+      "title": "Senior Data Scientist, Banking Data ",
+      "location": "Remote (Canada)",
+      "url": "https://jobs.ashbyhq.com/wealthsimple/5ad17d9a-fb95-4978-a26f-8382e5a4a892",
+      "postedAt": "2026-11-13T19:48:04.967+00:00",
+      "category": "ai-engineer"
+    },
+    {
+      "company": "Wealthsimple",
+      "ats": "ashby",
+      "id": "e9261541-3693-42f6-a3cf-8c6ce0317f0b",
+      "title": "Senior Software Developer, Agentic Acceleration",
+      "location": "Remote (Canada)",
+      "url": "https://jobs.ashbyhq.com/wealthsimple/e9261541-3693-42f6-a3cf-8c6ce0317f0b",
+      "postedAt": "2026-11-30T19:41:15.113+00:00",
+      "category": "ai-engineer"
+    },
+    {
+      "company": "Faire (control, big Greenhouse board)",
+      "ats": "greenhouse",
+      "id": "8618151002",
+      "title": "Senior Applied ML/AI Scientist - Search",
+      "location": "Kitchener-Waterloo, ON; Toronto, ON",
+      "url": "https://boards.greenhouse.io/faire/jobs/8618151002?gh_jid=8618151002",
+      "postedAt": "2026-11-09T20:04:08-05:00",
+      "category": "ai-engineer"
+    },
+    {
+      "company": "Faire (control, big Greenhouse board)",
+      "ats": "greenhouse",
+      "id": "8917120002",
+      "title": "Senior Engineering Manager - Analytics Platform",
+      "location": "Kitchener-Waterloo, ON; Toronto, ON",
+      "url": "https://boards.greenhouse.io/faire/jobs/8917120002?gh_jid=8917120002",
+      "postedAt": "2026-11-09T20:04:08-05:00",
+      "category": "ai-dev"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+# Run once: docker compose run --rm fetcher            (daily, from host cron; see README)
+# Other commands: docker compose run --rm fetcher discover "Wealthsimple" "Clio"
+#                 docker compose run --rm fetcher ack ashby cohere
+services:
+  fetcher:
+    build: .
+    image: ca-ai-jobs:latest
+    restart: "no"
+    volumes:
+      - ./data:/app/data        # jobs.db, raw/, companies.json. chown -R 1000:1000 ./data on the VPS
+    environment:
+      DB_PATH: /app/data/jobs.db
+      COMPANIES_PATH: /app/data/companies.json
+      RAW_DIR: /app/data/raw
+      RAW_KEEP_DAYS: "3"          # 0 disables raw snapshots
+      HEALTHCHECK_URL: ${HEALTHCHECK_URL:-}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    # No ports and no Traefik labels: this container only fetches. The site/MCP services get the labels later.
