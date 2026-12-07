@@ -10,6 +10,7 @@ import type { NormalizedJob } from "../src/types.ts";
 const job: NormalizedJob = {
   id: "1", title: "Engineer", location: "Toronto", url: "u", family: "engineering", category: null,
   isIntern: false, remote: false, postedAt: null, postedAtKind: null, descriptionExcerpt: null,
+  aiMentions: 0, aiDistinct: 0, aiTerms: null, categoryReason: "below-threshold",
 };
 const REF = { ats: "ashby", board: "acme", company: "Acme" } as const;
 

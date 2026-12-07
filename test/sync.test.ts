@@ -11,7 +11,8 @@ const B: BoardRef = { ats: "ashby", board: "other", company: "Other" };
 const job = (id: string, over: Partial<NormalizedJob> = {}): NormalizedJob => ({
   id, title: `Engineer ${id}`, location: "Toronto, ON", url: `https://x/${id}`,
   family: "engineering", category: null, isIntern: false, remote: false,
-  postedAt: null, postedAtKind: null, descriptionExcerpt: null, ...over,
+  postedAt: null, postedAtKind: null, descriptionExcerpt: null,
+  aiMentions: 0, aiDistinct: 0, aiTerms: null, categoryReason: "below-threshold", ...over,
 });
 const ids = (n: number, prefix = "j") => Array.from({ length: n }, (_, i) => job(`${prefix}${i}`));
 

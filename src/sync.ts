@@ -105,12 +105,14 @@ export function applyBoardResult(
     const find = db.prepare("SELECT closed_at FROM jobs WHERE ats = ? AND board = ? AND id = ?");
     const insert = db.prepare(
       `INSERT INTO jobs (ats, board, id, company, title, location, url, family, category, is_intern, remote,
-                         posted_at, posted_at_kind, description_excerpt, first_seen_at, last_seen_at, last_seen_run)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                         posted_at, posted_at_kind, description_excerpt, ai_mentions, ai_distinct, ai_terms, category_reason,
+                         first_seen_at, last_seen_at, last_seen_run)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     const update = db.prepare(
       `UPDATE jobs SET company = ?, title = ?, location = ?, url = ?, family = ?, category = ?, is_intern = ?, remote = ?,
                        posted_at = ?, posted_at_kind = ?, description_excerpt = ?,
+                       ai_mentions = ?, ai_distinct = ?, ai_terms = ?, category_reason = ?,
                        last_seen_at = ?, last_seen_run = ?,
                        closed_at = NULL, reopen_count = reopen_count + ?
        WHERE ats = ? AND board = ? AND id = ?`,
@@ -125,6 +127,7 @@ export function applyBoardResult(
         insert.run(
           ref.ats, ref.board, j.id, ref.company, j.title, j.location, j.url, j.family, j.category,
           j.isIntern ? 1 : 0, j.remote ? 1 : 0, j.postedAt, j.postedAtKind, j.descriptionExcerpt,
+          j.aiMentions, j.aiDistinct, j.aiTerms, j.categoryReason,
           now, now, runId,
         );
         inserted++;
@@ -133,6 +136,7 @@ export function applyBoardResult(
         update.run(
           ref.company, j.title, j.location, j.url, j.family, j.category, j.isIntern ? 1 : 0, j.remote ? 1 : 0,
           j.postedAt, j.postedAtKind, j.descriptionExcerpt,
+          j.aiMentions, j.aiDistinct, j.aiTerms, j.categoryReason,
           now, runId, wasClosed ? 1 : 0,
           ref.ats, ref.board, j.id,
         );

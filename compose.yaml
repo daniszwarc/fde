@@ -13,9 +13,35 @@ services:
       COMPANIES_PATH: /app/data/companies.json
       RAW_DIR: /app/data/raw
       RAW_KEEP_DAYS: "3"          # 0 disables raw snapshots
+      PUBLIC_DB_PATH: /app/data/public/jobs.public.db   # standalone read-only copy written after every run
       HEALTHCHECK_URL: ${HEALTHCHECK_URL:-}
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 256m
     # No ports and no Traefik labels: this container only fetches. The site/MCP services get the labels later.
+
+  # ---- FUTURE: MCP server (design only, not built yet; keep commented out until it exists) ---------------------
+  # mcp:
+  #   image: ca-ai-jobs-mcp:latest
+  #   restart: unless-stopped
+  #   read_only: true
+  #   cap_drop: [ALL]
+  #   security_opt: ["no-new-privileges:true"]
+  #   network_mode: ...           # join only the Traefik network; it needs no outbound internet
+  #   volumes:
+  #     # Mount ONLY the public copy's directory, read-only. Not ./data: jobs.db, raw/ and companies.json stay
+  #     # invisible to this container. Mount the DIRECTORY, not the file: each run replaces the file by rename,
+  #     # and a bind-mounted single file would keep pointing at the old, deleted copy.
+  #     - ./data/public:/app/public:ro
+  #   environment:
+  #     PUBLIC_DB_PATH: /app/public/jobs.public.db
+  #   labels:           # Traefik labels go here once the network name and subdomain are known
+  #     - traefik.enable=true
+  #
+  # MCP rules that follow from this design:
+  #   - open the copy with openDbReadOnly() (src/db.ts); the copy is rollback-journal mode, so it needs no -shm file
+  #     and works on a :ro mount;
+  #   - open per request, or re-open when the file's inode changes, so a new daily copy is picked up;
+  #   - default responses are structured fields only (including last_seen_at); description text is opt-in,
+  #     truncated, plain text and labelled as untrusted third-party content.

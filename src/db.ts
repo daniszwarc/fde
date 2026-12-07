@@ -1,8 +1,12 @@
 import { DatabaseSync } from "node:sqlite";
 
-const SCHEMA_VERSION = 1;
-
-const SCHEMA = `
+/**
+ * Ordered migrations; a database's PRAGMA user_version is how many have been applied.
+ * Never edit an existing entry, only append.
+ */
+export const MIGRATIONS: string[] = [
+  // v1
+  `
 CREATE TABLE runs (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
   started_at  TEXT NOT NULL,
@@ -60,25 +64,36 @@ CREATE TABLE board_runs (
   closed       INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (run_id, ats, board)
 );
-`;
+`,
+  // v2: keep the AI-term signal and the reason behind each category, so the ai-dev rule can be tuned on real data
+  `
+ALTER TABLE jobs ADD COLUMN ai_mentions INTEGER;
+ALTER TABLE jobs ADD COLUMN ai_distinct INTEGER;
+ALTER TABLE jobs ADD COLUMN ai_terms TEXT;
+ALTER TABLE jobs ADD COLUMN category_reason TEXT;
+`,
+];
+
+export const SCHEMA_VERSION = MIGRATIONS.length;
 
 export function openDb(path: string): DatabaseSync {
   const db = new DatabaseSync(path);
   db.exec("PRAGMA foreign_keys = ON");
   if (path !== ":memory:") db.exec("PRAGMA journal_mode = WAL");
   const row = db.prepare("PRAGMA user_version").get() as { user_version: number };
-  if (row.user_version === 0) {
+  if (row.user_version > SCHEMA_VERSION) {
+    throw new Error(`DB schema version ${row.user_version} is newer than this code (${SCHEMA_VERSION})`);
+  }
+  for (let v = row.user_version; v < SCHEMA_VERSION; v++) {
     db.exec("BEGIN");
     try {
-      db.exec(SCHEMA);
-      db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+      db.exec(MIGRATIONS[v]!);
+      db.exec(`PRAGMA user_version = ${v + 1}`);
       db.exec("COMMIT");
     } catch (e) {
       db.exec("ROLLBACK");
       throw e;
     }
-  } else if (row.user_version !== SCHEMA_VERSION) {
-    throw new Error(`Unsupported DB schema version ${row.user_version} (expected ${SCHEMA_VERSION})`);
   }
   return db;
 }

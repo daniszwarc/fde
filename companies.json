@@ -1,8 +1,0 @@
-[
-  { "name": "Cohere", "ats": "ashby", "slug": "cohere" },
-  { "name": "Cohere (Lever check)", "ats": "lever", "slug": "cohere" },
-  { "name": "Cohere (Greenhouse check)", "ats": "greenhouse", "slug": "cohere" },
-  { "name": "Wealthsimple", "ats": "ashby", "slug": "wealthsimple" },
-  { "name": "Clio", "ats": "greenhouse", "slug": "clio" },
-  { "name": "Faire (control, big Greenhouse board)", "ats": "greenhouse", "slug": "faire" }
-]

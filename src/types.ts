@@ -1,6 +1,7 @@
 export type Ats = "greenhouse" | "lever" | "ashby";
 
-export type Family = "engineering" | "fde" | "data-science" | "product-or-program" | "other";
+/** "research" = Research Scientist titles. Stored and filterable; whether to show it by default is undecided. */
+export type Family = "engineering" | "fde" | "research" | "data-science" | "product-or-program" | "other";
 
 /** How AI-related the role is. null = Canadian job we store but do not consider AI-related. */
 export type Category = "fde" | "ai-engineer" | "ai-dev" | "ai-company" | null;
@@ -27,6 +28,13 @@ export type NormalizedJob = {
   postedAtKind: PostedAtKind;
   /** Plain text, HTML stripped, capped at ingest. Never raw third-party HTML. */
   descriptionExcerpt: string | null;
+  /** AI-term counts over the FULL description (the excerpt is capped), kept so the ai-dev rule can be tuned later. */
+  aiMentions: number;
+  aiDistinct: number;
+  /** "llm:3,rag:1" or null. */
+  aiTerms: string | null;
+  /** Why the category is what it is: see Reason in classify.ts. */
+  categoryReason: string;
 };
 
 export type BoardResult =

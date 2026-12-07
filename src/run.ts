@@ -5,6 +5,7 @@ import { gzipSync } from "node:zlib";
 import { fetchBoard } from "./adapters/index.ts";
 import { finishRun, startRun } from "./db.ts";
 import type { Http } from "./http.ts";
+import { publishCopy, type PublishResult } from "./publish.ts";
 import { applyBoardResult, type SyncOutcome } from "./sync.ts";
 import type { BoardRef, Company } from "./types.ts";
 
@@ -27,6 +28,8 @@ export type RunSummary = {
   errors: BoardReport[];
   openJobs: number;
   openByFamily: Record<string, number>;
+  /** Result of writing the read-only copy; null when publishing is disabled. */
+  publish: PublishResult | null;
   status: "ok" | "fail";
 };
 
@@ -67,6 +70,8 @@ export async function runAll(opts: {
   http: Http;
   now?: () => string;
   raw?: RawStore;
+  /** Where to write the standalone read-only copy after the run. Omit to skip. */
+  publishTo?: string;
 }): Promise<RunSummary> {
   const { db, http } = opts;
   const clock = opts.now ?? (() => new Date().toISOString());
@@ -103,7 +108,12 @@ export async function runAll(opts: {
   finishRun(db, runId, clock());
   if (opts.raw) pruneRaw(opts.raw, startedAt);
 
-  return summarise(db, runId, startedAt, companies, boards);
+  const summary = summarise(db, runId, startedAt, companies, boards);
+  if (opts.publishTo) {
+    summary.publish = publishCopy(db, opts.publishTo);
+    if (!summary.publish.ok) summary.status = "fail";
+  }
+  return summary;
 }
 
 function summarise(
@@ -140,13 +150,17 @@ function summarise(
 
   const tooManyErrors = boards.length > 0 && errors.length / boards.length > MAX_ERROR_SHARE;
   const status = flagged.length > 0 || stale.length > 0 || tooManyErrors ? "fail" : "ok";
-  return { runId, startedAt, boards, flagged, stale, errors, openJobs, openByFamily, status };
+  return { runId, startedAt, boards, flagged, stale, errors, openJobs, openByFamily, publish: null, status };
 }
 
 /** Plain-text report. Anything needing attention comes first so it cannot be missed. */
 export function formatSummary(s: RunSummary): string {
   const lines: string[] = [];
 
+  if (s.publish && !s.publish.ok) {
+    lines.push(`!! PUBLIC COPY FAILED: the read-only database was NOT refreshed (consumers still see the previous copy)`);
+    lines.push(`   ${s.publish.error}`, "");
+  }
   if (s.flagged.length > 0) {
     lines.push(`!! ${s.flagged.length} BOARD(S) FLAGGED FOR REVIEW: jobs on these boards are NOT being closed`);
     for (const f of s.flagged) {
@@ -173,6 +187,7 @@ export function formatSummary(s: RunSummary): string {
     `  new ${sum("inserted")}, reopened ${sum("reopened")}, closed ${sum("closed")}; open now ${s.openJobs} ` +
       `(${Object.entries(s.openByFamily).map(([k, v]) => `${k} ${v}`).join(", ") || "none"})`,
   );
+  if (s.publish?.ok) lines.push(`  public copy: ${s.publish.path} (${s.publish.jobs} jobs, ${Math.round(s.publish.bytes / 1024)} KB)`);
   return lines.join("\n");
 }
 

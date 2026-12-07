@@ -1,4 +1,4 @@
-import { classify } from "./classify.ts";
+import { classifyDetailed } from "./classify.ts";
 import { matchLocation } from "./location.ts";
 import { excerpt } from "./text.ts";
 import type { NormalizedJob, PostedAtKind } from "./types.ts";
@@ -44,7 +44,7 @@ export function normalizeBoard(raws: RawJob[], opts: { aiNative: boolean }): Par
     if (!r.id || !r.title) continue;
     const loc = matchLocation(r.locations, r.countryHint);
     if (!loc.canadian) continue;
-    const c = classify({ title: r.title, body: r.bodyText, aiNative: opts.aiNative });
+    const c = classifyDetailed({ title: r.title, body: r.bodyText, aiNative: opts.aiNative });
     jobs.push({
       id: r.id,
       title: r.title.trim(),
@@ -57,6 +57,10 @@ export function normalizeBoard(raws: RawJob[], opts: { aiNative: boolean }): Par
       postedAt: isoOrNull(r.postedAt),
       postedAtKind: r.postedAt ? r.postedAtKind : null,
       descriptionExcerpt: r.bodyText ? excerpt(r.bodyText) : null,
+      aiMentions: c.signal.mentions,
+      aiDistinct: c.signal.distinct,
+      aiTerms: c.signal.mentions > 0 ? Object.entries(c.signal.terms).map(([k, v]) => `${k}:${v}`).join(",") : null,
+      categoryReason: c.reason,
     });
   }
   return {

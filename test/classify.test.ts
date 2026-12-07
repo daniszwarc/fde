@@ -135,7 +135,12 @@ const families: [string, Family][] = [
   ["Principal Product Manager, Platform", "product-or-program"],
   ["Data Product Manager", "product-or-program"],
   ["Data Scientist, Product Analytics", "data-science"],
-  ["Research Scientist, Language Models", "engineering"],
+  ["Research Scientist, Language Models", "research"],
+  ["Senior Research Scientist, Model Evaluation", "research"],
+  ["Research Scientist Intern", "research"],
+  ["Applied Scientist, Search", "engineering"],
+  ["Applied Research Scientist", "engineering"], // applied wins when a title says both
+  ["Research Engineer, Pretraining", "engineering"],
   ["Customer Service Agent", "other"],
   ["Agent(e) du service à la clientèle", "other"],
 ];
@@ -170,4 +175,31 @@ test("non-engineering families never get an AI category (they are stored, filter
   assert.deepEqual(classify({ title: "Senior Data Scientist, AI", body: heavyAi, aiNative: true }), {
     family: "data-science", category: null, isIntern: false,
   });
+});
+
+test("research family: stored and filterable, never given an AI category, intern flag still works", () => {
+  assert.deepEqual(classify({ title: "Research Scientist, Language Models", body: heavyAi, aiNative: true }), {
+    family: "research", category: null, isIntern: false,
+  });
+  assert.deepEqual(classify({ title: "Research Scientist Intern", body: "", aiNative: false }), {
+    family: "research", category: null, isIntern: true,
+  });
+  // Applied scientists stay engineering and count as AI work
+  assert.equal(classify({ title: "Applied Scientist, Ads", body: "", aiNative: false }).category, "ai-engineer");
+});
+
+test("security exemption: a security title is kept when it also names agents, AI or safety", () => {
+  const cat = (title: string, aiNative = true, body = "") => classify({ title, body, aiNative }).category;
+  assert.equal(cat("Senior Member of Technical Staff, Safety and Security for Agents"), "ai-company");
+  assert.equal(cat("Software Engineer, Agent Security"), "ai-company");
+  assert.equal(cat("Security Engineer, AI"), "ai-engineer");
+  // ...but plain security titles are still excluded
+  assert.equal(cat("Security Engineer"), null);
+  assert.equal(cat("Software Engineer, Security"), null);
+  assert.equal(cat("Senior Security Incident Response Developer"), null);
+  assert.equal(cat("Application Security Engineer"), null);
+  // For non-AI-native companies the exemption only removes the title block: the body rule still decides
+  assert.equal(cat("Security Engineer, Agent Platform", false, heavyAi), "ai-dev");
+  assert.equal(cat("Security Engineer, Agent Platform", false, "nothing about it"), null);
+  assert.equal(cat("Security Engineer", false, heavyAi), null);
 });
