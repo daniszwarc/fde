@@ -148,6 +148,10 @@ const families: [string, Family][] = [
   ["Technical Evangelist", "other"],
   ["Developer Experience Engineer", "engineering"], // not devrel: still an engineering job
   ["Agent(e) du service à la clientèle", "other"],
+  ["Technical Program Manager, Forward Deployed Engineering", "product-or-program"], // program manager beats FDE words
+  ["Product Manager, Forward Deployed Engineering", "product-or-program"],
+  ["Forward Deployed Engineer", "fde"],
+  ["Senior Software Engineer - Forward Deployed Engineering", "fde"],
 ];
 for (const [title, family] of families) {
   test(`family: "${title}" -> ${family}`, () => assert.equal(familyOf(title), family));

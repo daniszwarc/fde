@@ -12,5 +12,18 @@
   { "name": "Camunda", "ats": "ashby", "slug": "camunda" },
   { "name": "Greenlight Consulting", "ats": "greenhouse", "slug": "greenlightconsulting" },
   { "name": "CoLab Software", "ats": "greenhouse", "slug": "colabsoftware" },
-  { "name": "CommerceIQ", "ats": "greenhouse", "slug": "commerceiq" }
+  { "name": "CommerceIQ", "ats": "greenhouse", "slug": "commerceiq" },
+
+  { "name": "Mistral AI", "ats": "ashby", "slug": "mistral.ai", "aiNative": true },
+  { "name": "Fellow", "ats": "ashby", "slug": "fellowai" },
+  { "name": "Osedea", "ats": "lever", "slug": "osedea" },
+  { "name": "Basetwo", "ats": "workable", "slug": "basetwo" },
+  { "name": "Wisedocs AI", "ats": "workable", "slug": "wisedocs-ai" },
+  { "name": "Unit8", "ats": "workable", "slug": "unit8" },
+  { "name": "Riva International", "ats": "greenhouse", "slug": "rivainternationalinc" },
+  { "name": "Tali AI", "ats": "lever", "slug": "tali-ai" },
+  { "name": "Ada", "ats": "greenhouse", "slug": "ada18" },
+
+  { "name": "Cerebras", "ats": "ashby", "slug": "cerebras" },
+  { "name": "MaintainX", "ats": "ashby", "slug": "maintainx" }
 ]

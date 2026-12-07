@@ -105,8 +105,10 @@ export function boilerplateTerms(bodies: string[]): Set<string> {
 
 export function familyOf(rawTitle: string): Family {
   const t = fold(rawTitle);
-  if (FDE.test(t)) return "fde";
+  // Program/product management wins over the FDE words: "Technical Program Manager, Forward Deployed Engineering"
+  // manages the FDE team, it is not an FDE role.
   if (PRODUCT_PROGRAM.test(t)) return "product-or-program";
+  if (FDE.test(t)) return "fde";
   if (CUSTOMER_FACING.test(t) || DEVREL.test(t)) return "other";
   if (DATA_SCIENCE.test(t)) return "data-science";
   if (APPLIED_SCIENTIST.test(t)) return "engineering";
