@@ -72,6 +72,13 @@ ALTER TABLE jobs ADD COLUMN ai_distinct INTEGER;
 ALTER TABLE jobs ADD COLUMN ai_terms TEXT;
 ALTER TABLE jobs ADD COLUMN category_reason TEXT;
 `,
+  // v3: the default site/MCP rule in one place: open, engineering or FDE, and carrying an AI category
+  // (ai-company counts). Interns are included here; consumers hide is_intern = 1 by default.
+  `
+CREATE VIEW site_jobs AS
+  SELECT * FROM jobs
+  WHERE closed_at IS NULL AND family IN ('engineering', 'fde') AND category IS NOT NULL;
+`,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

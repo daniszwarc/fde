@@ -1,4 +1,4 @@
-export type Ats = "greenhouse" | "lever" | "ashby";
+export type Ats = "greenhouse" | "lever" | "ashby" | "workable";
 
 /** "research" = Research Scientist titles. Stored and filterable; whether to show it by default is undecided. */
 export type Family = "engineering" | "fde" | "research" | "data-science" | "product-or-program" | "other";

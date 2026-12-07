@@ -1,0 +1,96 @@
+{
+ "name": "Wisedocs AI",
+ "description": "<p><em>Wisedocs</em> is on a mission to make it easy and accessible for any company in the insurance, legal and medical space to understand medical documents quickly using AI (Artificial Intelligence). Every week, we process hundreds of thousands of pages of documents, saving our customers hours and hours of manual processing time, and helping them process medical claims much more quickly. </p>",
+ "jobs": [
+  {
+   "title": "Backend Engineer",
+   "shortcode": "F02F21D9B6",
+   "code": "",
+   "employment_type": "Full-time",
+   "telecommuting": false,
+   "department": "Engineering",
+   "url": "https://apply.workable.com/j/F02F21D9B6",
+   "shortlink": "https://apply.workable.com/j/F02F21D9B6",
+   "application_url": "https://apply.workable.com/j/F02F21D9B6/apply",
+   "published_on": "2026-11-20",
+   "created_at": "2026-11-20",
+   "country": "Canada",
+   "city": "Toronto",
+   "state": "Ontario",
+   "education": "Unspecified",
+   "experience": "Associate",
+   "function": "Engineering",
+   "industry": "Information Technology and Services",
+   "locations": [
+    {
+     "country": "Canada",
+     "countryCode": "CA",
+     "city": "Toronto",
+     "region": "Ontario",
+     "hidden": false
+    }
+   ],
+   "description": "<p><strong>About Wisedocs</strong></p><p>Wisedocs is transforming how organizations make claims decisions. Our platform combines AI with expert human review to analyze millions of documents, giving insurers, legal teams, and healthcare providers the speed, accuracy, and oversight they need to close claims with confidence.</p><p>Our engineering organization is what makes that trust possible, from the AI pipeline and models that extract the data, to the labeling tools, to the customer-facing product our clients use every day.</p><p>Transforming this industry takes the right people. If you want to build the engineering behind AI, expert human review, and customer trust, we’d love to meet you.</p><p><strong>About you and the role</strong></p><p>You build the systems that power our AI pipeline. Every document our clients upload passes through services you design and maintain, and the reliability and speed of those services determine how quickly our customers can move claims forward.</p><p>You are a thoughtful back end engineer who writes efficient, reusable, and reliable Python, understands data structures and algorithms, and enjoys solving performance and scalability problems. You document your architectural decisions clearly and work well with front end and ML engineers.</p><p>Our platform connects computer vision and generative models to the work of making sense of intricate legal and medical documents. Wisedocs spent the past year rebuilding its core technical platform from th"
+  },
+  {
+   "title": "Front End Engineer",
+   "shortcode": "FF7EE1C276",
+   "code": "",
+   "employment_type": "Full-time",
+   "telecommuting": false,
+   "department": "Engineering",
+   "url": "https://apply.workable.com/j/FF7EE1C276",
+   "shortlink": "https://apply.workable.com/j/FF7EE1C276",
+   "application_url": "https://apply.workable.com/j/FF7EE1C276/apply",
+   "published_on": "2026-11-20",
+   "created_at": "2026-11-20",
+   "country": "Canada",
+   "city": "Toronto",
+   "state": "Ontario",
+   "education": "Unspecified",
+   "experience": "Associate",
+   "function": "Engineering",
+   "industry": "Information Technology and Services",
+   "locations": [
+    {
+     "country": "Canada",
+     "countryCode": "CA",
+     "city": "Toronto",
+     "region": "Ontario",
+     "hidden": false
+    }
+   ],
+   "description": "<p><strong>About Wisedocs</strong></p><p>Wisedocs is transforming how organizations make claims decisions. Our platform combines AI with expert human review to analyze millions of documents, giving insurers, legal teams, and healthcare providers the speed, accuracy, and oversight they need to close claims with confidence.</p><p>Our engineering organization is what makes that trust possible, from the AI pipeline and models that extract the data, to the labeling tools, to the customer-facing product our clients use every day.</p><p>Transforming this industry takes the right people. If you want to build the engineering behind AI, expert human review, and customer trust, we’d love to meet you.</p><p><strong>About you and the role</strong></p><p>You build the interfaces our clients use every day to review, verify, and act on claims documents. You care about how software feels to use, and you know that a clean, fast, accessible interface is what lets claims professionals trust what the AI has pulled out of a file.</p><p>You are a collaborative front end engineer who turns designs into polished, responsive web applications. You write clean JavaScript, work fluently in a modern component framework, and take features from first prototype to production with real ownership.</p><p>Wisedocs spent the past year rebuilding its core technical platform from the ground up, including our front end. That foundation is now in place, and we need engineers to build on it and make it faster, more ca"
+  },
+  {
+   "title": "Senior Front End Engineer",
+   "shortcode": "1E63846D22",
+   "code": "",
+   "employment_type": "Full-time",
+   "telecommuting": false,
+   "department": "Engineering",
+   "url": "https://apply.workable.com/j/1E63846D22",
+   "shortlink": "https://apply.workable.com/j/1E63846D22",
+   "application_url": "https://apply.workable.com/j/1E63846D22/apply",
+   "published_on": "2026-11-20",
+   "created_at": "2026-11-20",
+   "country": "Canada",
+   "city": "Toronto",
+   "state": "Ontario",
+   "education": "",
+   "experience": "Mid-Senior level",
+   "function": "Engineering",
+   "industry": "Information Technology and Services",
+   "locations": [
+    {
+     "country": "Canada",
+     "countryCode": "CA",
+     "city": "Toronto",
+     "region": "Ontario",
+     "hidden": false
+    }
+   ],
+   "description": "<p><strong>About Wisedocs</strong></p><p>Wisedocs is transforming how organizations make claims decisions. Our platform combines AI with expert human review to analyze millions of documents, giving insurers, legal teams, and healthcare providers the speed, accuracy, and oversight they need to close claims with confidence.</p><p>Our engineering organization is what makes that trust possible, from the AI pipeline and models that extract the data, to the labeling tools, to the customer-facing product our clients use every day.</p><p>Transforming this industry takes the right people. If you want to build the engineering behind AI, expert human review, and customer trust, we’d love to meet you.</p><p><strong>About you and the role</strong></p><p>You are a senior front end engineer who sets the standard for how our product is built and experienced. You turn complex, data-heavy customer workflows into interfaces that are fast, clear, and reliable, and you raise the bar for everyone around you through your technical judgment and mentorship.</p><p>You are accountable for the quality of what you ship. You are comfortable making architecture decisions, weighing trade-offs between speed, quality, and security, and explaining those calls to engineers, designers, and business partners alike.</p><p>Wisedocs spent the past year rebuilding its core technical platform from the ground up, including our front end. That foundation is now in place, and we need a senior engineer to help accelerate "
+  }
+ ]
+}

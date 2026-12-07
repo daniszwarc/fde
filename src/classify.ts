@@ -12,6 +12,8 @@ const FDE = /forward[- ]deployed|\bfde\b|deployment (engineer|strategist)|custom
 const PRODUCT_PROGRAM =
   /\bproduct (manager|owner|lead|director|operations|marketing)\b|\bprogram manager\b|\bproject manager\b|\btechnical program\b|\bhead of product\b|\bchief of staff\b/;
 const CUSTOMER_FACING = /\b(sales|solutions?|support|customer(?: success| support)?|pre-?sales|field|implementation)\s+(engineer|developer)/;
+// Developer relations is marketing/community work even though the title says "developer".
+const DEVREL = /\b(advocates?|evangelists?|devrel)\b|\bdeveloper relations\b/;
 const DATA_SCIENCE = /\bdata scientist|\bdecision scientist|\bstatistician/;
 // "Applied Scientist" is an engineering role; "Research Scientist" is its own family (decided by the owner).
 // If a title says both ("Applied Research Scientist"), applied wins.
@@ -51,25 +53,61 @@ const AI_BODY_TERMS: [name: string, re: RegExp][] = [
 export const AI_BODY_MIN_MENTIONS = 4;
 export const AI_BODY_MIN_DISTINCT = 2;
 
-export type AiSignal = { mentions: number; distinct: number; terms: Record<string, number> };
+export type AiSignal = {
+  /** Counted toward the ai-dev rule. */
+  mentions: number;
+  distinct: number;
+  terms: Record<string, number>;
+  /** Terms seen but not counted because they are company boilerplate (see boilerplateTerms). */
+  discounted: Record<string, number>;
+};
 
-export function aiBodySignal(body: string): AiSignal {
+/** A board needs at least this many postings before boilerplate can be detected. */
+export const MIN_POSTINGS_FOR_BOILERPLATE = 5;
+
+const termCounts = (body: string): Record<string, number> => {
   const text = fold(body);
-  const terms: Record<string, number> = {};
-  let mentions = 0;
+  const out: Record<string, number> = {};
   for (const [name, re] of AI_BODY_TERMS) {
     const n = text.match(re)?.length ?? 0;
-    if (n > 0) terms[name] = n;
-    mentions += n;
+    if (n > 0) out[name] = n;
   }
-  return { mentions, distinct: Object.keys(terms).length, terms };
+  return out;
+};
+
+export function aiBodySignal(body: string, ignore: ReadonlySet<string> = new Set()): AiSignal {
+  const terms: Record<string, number> = {};
+  const discounted: Record<string, number> = {};
+  let mentions = 0;
+  for (const [name, n] of Object.entries(termCounts(body))) {
+    if (ignore.has(name)) {
+      discounted[name] = n;
+    } else {
+      terms[name] = n;
+      mentions += n;
+    }
+  }
+  return { mentions, distinct: Object.keys(terms).length, terms, discounted };
+}
+
+/**
+ * AI terms that appear in MORE THAN HALF of a company's current postings are boilerplate ("About us"
+ * blurbs), not evidence about one role, and are ignored by the ai-dev rule. Needs at least
+ * MIN_POSTINGS_FOR_BOILERPLATE non-empty postings, otherwise nothing is discounted.
+ */
+export function boilerplateTerms(bodies: string[]): Set<string> {
+  const docs = bodies.filter((b) => b.trim().length > 0);
+  if (docs.length < MIN_POSTINGS_FOR_BOILERPLATE) return new Set();
+  const present: Record<string, number> = {};
+  for (const b of docs) for (const name of Object.keys(termCounts(b))) present[name] = (present[name] ?? 0) + 1;
+  return new Set(Object.entries(present).filter(([, n]) => n > docs.length / 2).map(([name]) => name));
 }
 
 export function familyOf(rawTitle: string): Family {
   const t = fold(rawTitle);
   if (FDE.test(t)) return "fde";
   if (PRODUCT_PROGRAM.test(t)) return "product-or-program";
-  if (CUSTOMER_FACING.test(t)) return "other";
+  if (CUSTOMER_FACING.test(t) || DEVREL.test(t)) return "other";
   if (DATA_SCIENCE.test(t)) return "data-science";
   if (APPLIED_SCIENTIST.test(t)) return "engineering";
   if (RESEARCH_SCIENTIST.test(t)) return "research";
@@ -92,11 +130,17 @@ export type Reason =
 
 export type Detailed = Classification & { reason: Reason; signal: AiSignal };
 
-export function classifyDetailed(input: { title: string; body: string; aiNative: boolean }): Detailed {
+export function classifyDetailed(input: {
+  title: string;
+  body: string;
+  aiNative: boolean;
+  /** Terms to discount for this company (see boilerplateTerms). */
+  ignoreTerms?: ReadonlySet<string>;
+}): Detailed {
   const t = fold(input.title);
   const family = familyOf(input.title);
   const isIntern = INTERN.test(t);
-  const signal = aiBodySignal(input.body);
+  const signal = aiBodySignal(input.body, input.ignoreTerms);
   const out = (category: Category, reason: Reason): Detailed => ({ family, category, isIntern, reason, signal });
 
   if (family === "fde") return out("fde", "fde-title");

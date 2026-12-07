@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { AI_BODY_MIN_MENTIONS, aiBodySignal, classify, familyOf } from "../src/classify.ts";
+import { AI_BODY_MIN_MENTIONS, aiBodySignal, boilerplateTerms, classify, classifyDetailed, familyOf } from "../src/classify.ts";
+import { normalizeBoard, type RawJob } from "../src/normalize.ts";
 import { matchLocation } from "../src/location.ts";
 import type { Category, Family } from "../src/types.ts";
 
@@ -142,6 +143,10 @@ const families: [string, Family][] = [
   ["Applied Research Scientist", "engineering"], // applied wins when a title says both
   ["Research Engineer, Pretraining", "engineering"],
   ["Customer Service Agent", "other"],
+  ["Senior Developer Advocate", "other"],
+  ["Developer Relations Engineer", "other"],
+  ["Technical Evangelist", "other"],
+  ["Developer Experience Engineer", "engineering"], // not devrel: still an engineering job
   ["Agent(e) du service à la clientèle", "other"],
 ];
 for (const [title, family] of families) {
@@ -202,4 +207,70 @@ test("security exemption: a security title is kept when it also names agents, AI
   assert.equal(cat("Security Engineer, Agent Platform", false, heavyAi), "ai-dev");
   assert.equal(cat("Security Engineer, Agent Platform", false, "nothing about it"), null);
   assert.equal(cat("Security Engineer", false, heavyAi), null);
+});
+
+// ---- boilerplate discount (decision: terms in most of a company's postings, when it has 5+) -------------------
+
+const boiler = "About us: we build LLM and generative AI products with OpenAI and Anthropic agents. ";
+const raw = (id: string, title: string, bodyText: string): RawJob => ({
+  id, title, url: `https://x/${id}`, locations: ["Toronto, ON"], postedAt: null, postedAtKind: null, bodyText,
+});
+
+test("boilerplateTerms: needs 5+ postings, and a term must be in MORE than half of them", () => {
+  assert.deepEqual([...boilerplateTerms([boiler, boiler, boiler, boiler])], [], "4 postings: nothing is discounted");
+  const five = [boiler, boiler, boiler, "plain", "plain"]; // 3 of 5 is more than half
+  assert.ok(boilerplateTerms(five).has("llm"));
+  const half = [boiler, boiler, "plain", "plain", "plain", "plain"]; // 2 of 6 is not
+  assert.equal(boilerplateTerms(half).size, 0);
+  const exactlyHalf = [boiler, boiler, boiler, "plain", "plain", "plain"]; // 3 of 6 is exactly half: not more than half
+  assert.equal(boilerplateTerms(exactlyHalf).size, 0);
+  assert.equal(boilerplateTerms(["", "", "", "", "", boiler]).size, 0, "empty bodies do not count as postings");
+});
+
+test("boilerplate is discounted from the signal but still recorded, so the review can see it", () => {
+  const sig = aiBodySignal(boiler + "Also uses RAG.", new Set(["llm", "openai"]));
+  assert.deepEqual(sig.discounted, { llm: 1, openai: 1 });
+  assert.equal(sig.mentions < aiBodySignal(boiler + "Also uses RAG.").mentions, true);
+  assert.ok(sig.terms.rag === 1 && !("llm" in sig.terms));
+});
+
+test("a Greenlight-style board: the company blurb repeated in most postings no longer makes ai-dev", () => {
+  const roleText = "You will automate invoice workflows with UiPath."; // nothing AI about the role itself
+  const raws = [
+    raw("1", "Automation Engineer (RPA)", boiler + roleText),
+    raw("2", "Account Executive", boiler),
+    raw("3", "Customer Success Manager", boiler),
+    raw("4", "Recruiter", boiler),
+    raw("5", "Office Manager", "plain"),
+  ];
+  const { jobs } = normalizeBoard(raws, { aiNative: false });
+  const rpa = jobs.find((j) => j.id === "1")!;
+  assert.equal(rpa.category, null);
+  assert.equal(rpa.categoryReason, "below-threshold");
+  assert.equal(rpa.aiMentions, 0);
+  assert.match(rpa.aiTerms!, /llm:1~/); // discounted terms are kept, marked with ~
+});
+
+test("...but a role whose own text is AI-heavy still qualifies when the boilerplate is discounted", () => {
+  const roleText = "You will build RAG pipelines with LangChain, evaluate prompt engineering strategies and ship ai agents.";
+  const raws = [
+    raw("1", "Backend Developer", boiler + roleText),
+    raw("2", "Account Executive", boiler),
+    raw("3", "Customer Success Manager", boiler),
+    raw("4", "Recruiter", boiler),
+    raw("5", "Office Manager", "plain"),
+  ];
+  const { jobs } = normalizeBoard(raws, { aiNative: false });
+  assert.equal(jobs.find((j) => j.id === "1")!.category, "ai-dev");
+});
+
+test("small boards (under 5 postings) are not discounted", () => {
+  const raws = [raw("1", "Backend Developer", boiler + "x"), raw("2", "Account Executive", boiler), raw("3", "Recruiter", boiler)];
+  const { jobs } = normalizeBoard(raws, { aiNative: false });
+  assert.equal(jobs.find((j) => j.id === "1")!.category, "ai-dev"); // blurb alone clears 4 mentions / 2 terms
+});
+
+test("the discount never changes title-based decisions", () => {
+  const d = classifyDetailed({ title: "ML Engineer", body: "", aiNative: false, ignoreTerms: new Set(["llm"]) });
+  assert.equal(d.reason, "ai-title");
 });

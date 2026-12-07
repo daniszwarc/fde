@@ -228,3 +228,23 @@ test("is_intern, remote and category round-trip", () => {
   assert.equal(r.category, "ai-company");
   assert.equal(r.family, "fde");
 });
+
+test("site_jobs view: open + (engineering or fde) + has a category; ai-company counts; closed and untagged are hidden", () => {
+  const db = openDb(":memory:");
+  run(db, D1, A, [
+    job("tagged", { category: "ai-engineer" }),
+    job("company", { category: "ai-company" }),
+    job("fde", { family: "fde", category: "fde" }),
+    job("untagged", { category: null }),
+    job("research", { family: "research", category: "ai-engineer" }),
+    job("data", { family: "data-science", category: "ai-engineer" }),
+    job("gone", { category: "ai-engineer" }),
+  ]);
+  run(db, D2, A, [
+    job("tagged", { category: "ai-engineer" }), job("company", { category: "ai-company" }),
+    job("fde", { family: "fde", category: "fde" }), job("untagged", { category: null }),
+    job("research", { family: "research", category: "ai-engineer" }), job("data", { family: "data-science", category: "ai-engineer" }),
+  ]);
+  const ids = (db.prepare("SELECT id FROM site_jobs ORDER BY id").all() as any[]).map((r) => r.id);
+  assert.deepEqual(ids, ["company", "fde", "tagged"]);
+});

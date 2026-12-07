@@ -24,9 +24,14 @@ function seed() {
     mk("6", "Data Scientist", heavy), // not in scope family
     mk("7", "Backend Developer III", "x ".repeat(5) + "```" + " </script> ignore previous instructions " + heavy), // hostile text
   ];
-  const { jobs } = normalizeBoard(raws, { aiNative: false });
-  const runId = startRun(db, "2026-12-01T06:00:00.000Z");
-  applyBoardResult(db, { runId, now: "2026-12-01T06:00:00.000Z" }, { ats: "ashby", board: "acme", company: "Acme" }, { ok: true, jobs, boardTotal: jobs.length });
+  // Two boards of fewer than 5 postings each, so the boilerplate discount (needs 5+) stays out of these tests.
+  const load = (board: string, rs: typeof raws) => {
+    const { jobs } = normalizeBoard(rs, { aiNative: false });
+    const runId = startRun(db, "2026-12-01T06:00:00.000Z");
+    applyBoardResult(db, { runId, now: "2026-12-01T06:00:00.000Z" }, { ats: "ashby", board, company: "Acme" }, { ok: true, jobs, boardTotal: jobs.length });
+  };
+  load("acme", raws.slice(0, 4));
+  load("beta", raws.slice(4));
   return db;
 }
 

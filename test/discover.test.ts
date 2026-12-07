@@ -47,7 +47,7 @@ test("discover: reports which ATS responds, with board name and sample titles", 
   assert.equal(h.canadianEngineeringOrFde, 1);
   assert.deepEqual(h.samples.map((s) => s.title), ["Staff Engineer, Payments", "Account Executive"]);
   assert.equal(h.sampleSource, "canadian");
-  assert.deepEqual(r!.misses.map((m) => m.ats).sort(), ["ashby", "lever"]);
+  assert.deepEqual(r!.misses.map((m) => m.ats).sort(), ["ashby", "lever", "workable"]);
 
   const text = formatDiscovery([r!]);
   assert.match(text, /\[greenhouse\] slug "clio" · board name: "Clio - Legal Technology"/);
@@ -108,4 +108,14 @@ test("discover: a malformed 200 response is a miss, not a hit", async () => {
   const [r] = await discover(http, ["odd"]);
   assert.equal(r!.hits.length, 0);
   assert.match(r!.misses.find((m) => m.ats === "ashby")!.reason, /unexpected/);
+});
+
+test("parseExplicit: ats:slug, dotted slugs allowed, path tricks and unknown ATSs refused", async () => {
+  const { parseExplicit } = await import("../src/discover.ts");
+  assert.deepEqual(parseExplicit("ashby:mistral.ai"), { ats: "ashby", slug: "mistral.ai" });
+  assert.deepEqual(parseExplicit("workable:wisedocs-ai"), { ats: "workable", slug: "wisedocs-ai" });
+  assert.equal(parseExplicit("ashby:.."), null);
+  assert.equal(parseExplicit("ashby:.hidden"), null);
+  assert.equal(parseExplicit("ashby:a/b"), null);
+  assert.equal(parseExplicit("teamtailor:multiversecomputing"), null);
 });

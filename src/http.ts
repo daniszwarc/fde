@@ -1,3 +1,5 @@
+import { assertPublicUrl, type Resolver } from "./netguard.ts";
+
 export class HttpError extends Error {
   status: number;
   constructor(status: number) {
@@ -15,6 +17,21 @@ export const realClock: Clock = {
 
 export type Http = { getJson(url: string): Promise<unknown> };
 
+export type Page = {
+  /** URL of the last response, after redirects. */
+  url: string;
+  /** Every URL requested, in order (the first is the input). */
+  chain: string[];
+  status: number;
+  /** Decoded text; empty when the response was not text. */
+  body: string;
+  /** True when the body hit the size cap. */
+  truncated: boolean;
+};
+
+/** Fetching arbitrary pages (for `detect`). Every hop is checked with assertPublicUrl first. */
+export type PageHttp = { getPage(url: string): Promise<Page> };
+
 export type HttpOptions = {
   userAgent: string;
   /** Minimum gap between requests to the same host. Hosts are independent of each other. */
@@ -25,6 +42,10 @@ export type HttpOptions = {
   retryBaseMs?: number;
   fetchImpl?: typeof fetch;
   clock?: Clock;
+  /** Host -> addresses, used to refuse non-public targets in getPage. Defaults to real DNS. */
+  resolver?: Resolver;
+  maxPageBytes?: number;
+  maxRedirects?: number;
 };
 
 const RETRYABLE = new Set([429, 502, 503, 504]);
@@ -39,7 +60,7 @@ export function parseRetryAfter(value: string | null, nowMs: number): number | n
 }
 
 /** JSON GETs with a per-host rate limit, a descriptive User-Agent, timeouts and bounded retries. */
-export function createHttp(opts: HttpOptions): Http {
+export function createHttp(opts: HttpOptions): Http & PageHttp {
   const interval = opts.minIntervalMs ?? 1000;
   const timeoutMs = opts.timeoutMs ?? 20_000;
   const maxRetries = opts.maxRetries ?? 2;
@@ -63,7 +84,59 @@ export function createHttp(opts: HttpOptions): Http {
     return clock.sleep(ms);
   }
 
+  const maxPageBytes = opts.maxPageBytes ?? 2_000_000;
+  const maxRedirects = opts.maxRedirects ?? 5;
+
+  async function readCapped(res: Response): Promise<{ text: string; truncated: boolean }> {
+    if (!res.body) return { text: "", truncated: false };
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    let truncated = false;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.length;
+      chunks.push(value);
+      if (size > maxPageBytes) {
+        truncated = true;
+        await reader.cancel().catch(() => {});
+        break;
+      }
+    }
+    const buf = Buffer.concat(chunks).subarray(0, maxPageBytes);
+    return { text: new TextDecoder("utf-8").decode(buf), truncated };
+  }
+
   return {
+    async getPage(url) {
+      const chain: string[] = [];
+      let current = url;
+      for (let hop = 0; hop <= maxRedirects; hop++) {
+        const u = await assertPublicUrl(current, opts.resolver);
+        chain.push(u.toString());
+        await acquire(u.host);
+        const res = await doFetch(u, {
+          redirect: "manual",
+          headers: { "User-Agent": opts.userAgent, Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5" },
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+        const loc = res.headers.get("location");
+        if (res.status >= 300 && res.status < 400 && loc) {
+          await res.body?.cancel().catch(() => {});
+          current = new URL(loc, u).toString();
+          continue;
+        }
+        const type = res.headers.get("content-type") ?? "";
+        if (!/^(text\/|application\/(xhtml|json))/i.test(type)) {
+          await res.body?.cancel().catch(() => {});
+          return { url: u.toString(), chain, status: res.status, body: "", truncated: false };
+        }
+        const { text, truncated } = await readCapped(res);
+        return { url: u.toString(), chain, status: res.status, body: text, truncated };
+      }
+      throw new Error(`too many redirects (more than ${maxRedirects})`);
+    },
     async getJson(url) {
       const host = new URL(url).host;
       for (let attempt = 0; ; attempt++) {

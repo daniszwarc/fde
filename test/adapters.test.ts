@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { parseAshby } from "../src/adapters/ashby.ts";
 import { parseGreenhouse } from "../src/adapters/greenhouse.ts";
 import { parseLever } from "../src/adapters/lever.ts";
+import { parseWorkable } from "../src/adapters/workable.ts";
 import { fetchBoard } from "../src/adapters/index.ts";
 import { HttpError } from "../src/http.ts";
 
@@ -87,4 +88,31 @@ test("aiNative flag reaches the classifier", () => {
   const raw = { jobs: [{ id: "1", title: "Backend Engineer", jobUrl: "u", location: "Toronto", descriptionPlain: "" }] };
   assert.equal(parseAshby(raw, { aiNative: true }).jobs[0]!.category, "ai-company");
   assert.equal(parseAshby(raw, { aiNative: false }).jobs[0]!.category, null);
+});
+
+test("workable: real wisedocs-ai fixture; country is named in each location, remote from telecommuting", async () => {
+  const { readFileSync } = await import("node:fs");
+  const data = JSON.parse(readFileSync(new URL("./fixtures/workable/wisedocs-ai-widget.json", import.meta.url), "utf8"));
+  const p = parseWorkable(data, O);
+  assert.equal(p.boardTotal, data.jobs.length);
+  const be = p.jobs.find((j) => j.title === "Backend Engineer");
+  assert.ok(be, "Canadian Backend Engineer is kept");
+  assert.equal(be.id, "F02F21D9B6");
+  assert.equal(be.location, "Toronto, Ontario, Canada");
+  assert.equal(be.family, "engineering");
+  assert.equal(be.postedAtKind, "published");
+  assert.ok(be.descriptionExcerpt && !be.descriptionExcerpt.includes("<p>"));
+});
+
+test("workable: non-Canadian jobs are dropped but counted; telecommuting sets remote", () => {
+  const p = parseWorkable({ jobs: [
+    { title: "ML Engineer", shortcode: "A", url: "u/a", telecommuting: true, locations: [{ country: "Canada", city: "", region: "" }], description: "<p>x</p>" },
+    { title: "ML Engineer", shortcode: "B", url: "u/b", locations: [{ country: "Poland", city: "Warsaw", region: "Masovian" }] },
+    { title: "ML Engineer", shortcode: "C", url: "u/c", country: "Canada", city: "Ottawa", state: "Ontario" },
+  ] }, O);
+  assert.equal(p.boardTotal, 3);
+  assert.deepEqual(p.jobs.map((j) => j.id), ["A", "C"]);
+  assert.equal(p.jobs[0]!.remote, true);
+  assert.equal(p.jobs[1]!.location, "Ottawa, Ontario, Canada");
+  assert.throws(() => parseWorkable({ nope: 1 }, O), /unexpected Workable response/);
 });

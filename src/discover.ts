@@ -1,11 +1,12 @@
 import { fetchAshby } from "./adapters/ashby.ts";
 import { fetchGreenhouse, greenhouseBoardName } from "./adapters/greenhouse.ts";
 import { fetchLever } from "./adapters/lever.ts";
+import { fetchWorkable } from "./adapters/workable.ts";
 import { HttpError, type Http } from "./http.ts";
 import type { ParsedBoard } from "./normalize.ts";
 import type { Ats } from "./types.ts";
 
-export const ATS_LIST: Ats[] = ["greenhouse", "lever", "ashby"];
+export const ATS_LIST: Ats[] = ["greenhouse", "lever", "ashby", "workable"];
 
 /** Slug guesses from a company name or slug. At most 3, all URL-safe. */
 export function slugVariants(input: string): string[] {
@@ -37,11 +38,13 @@ export type Hit = {
 export type Miss = { ats: Ats; slug: string; reason: string };
 export type DiscoverResult = { query: string; hits: Hit[]; misses: Miss[] };
 
-async function probe(http: Http, ats: Ats, slug: string, samples: number): Promise<Hit> {
+/** Fetch one specific board and summarise it (counts, sample titles). Throws HttpError(404) when it does not exist. */
+export async function probeBoard(http: Http, ats: Ats, slug: string, samples: number): Promise<Hit> {
   const opts = { aiNative: false, withBody: false };
   const { parsed }: { parsed: ParsedBoard } =
     ats === "greenhouse" ? await fetchGreenhouse(http, slug, opts)
     : ats === "lever" ? await fetchLever(http, slug, opts)
+    : ats === "workable" ? await fetchWorkable(http, slug, opts)
     : await fetchAshby(http, slug, opts);
 
   const canadian = parsed.jobs;
@@ -62,26 +65,42 @@ async function probe(http: Http, ats: Ats, slug: string, samples: number): Promi
   };
 }
 
-/** Try every slug variant on every ATS. Stops trying further variants for an ATS once one responds. */
+/** "greenhouse:ada18": an explicit ATS and slug, so no guessing and no variants. */
+export function parseExplicit(query: string): { ats: Ats; slug: string } | null {
+  const m = /^([a-z]+):([A-Za-z0-9][A-Za-z0-9_.-]*)$/.exec(query.trim());
+  return m && (ATS_LIST as string[]).includes(m[1]!) ? { ats: m[1] as Ats, slug: m[2]! } : null;
+}
+
+/**
+ * Names are tried as slug variants on every ATS, stopping at the first variant that responds per ATS.
+ * An explicit "ats:slug" query tries exactly that one board.
+ */
 export async function discover(http: Http, queries: string[], opts: { samples?: number } = {}): Promise<DiscoverResult[]> {
   const samples = opts.samples ?? 5;
   return Promise.all(
     queries.map(async (query) => {
       const hits: Hit[] = [];
       const misses: Miss[] = [];
-      await Promise.all(
-        ATS_LIST.map(async (ats) => {
-          for (const slug of slugVariants(query)) {
-            try {
-              hits.push(await probe(http, ats, slug, samples));
-              return;
-            } catch (e) {
-              const reason = e instanceof HttpError && e.status === 404 ? "not found" : (e as Error).message;
-              misses.push({ ats, slug, reason });
-            }
-          }
-        }),
-      );
+      const attempt = async (ats: Ats, slug: string): Promise<boolean> => {
+        try {
+          hits.push(await probeBoard(http, ats, slug, samples));
+          return true;
+        } catch (e) {
+          const reason = e instanceof HttpError && e.status === 404 ? "not found" : (e as Error).message;
+          misses.push({ ats, slug, reason });
+          return false;
+        }
+      };
+      const explicit = parseExplicit(query);
+      if (explicit) {
+        await attempt(explicit.ats, explicit.slug);
+      } else {
+        await Promise.all(
+          ATS_LIST.map(async (ats) => {
+            for (const slug of slugVariants(query)) if (await attempt(ats, slug)) return;
+          }),
+        );
+      }
       return { query, hits, misses };
     }),
   );

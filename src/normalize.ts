@@ -1,4 +1,4 @@
-import { classifyDetailed } from "./classify.ts";
+import { boilerplateTerms, classifyDetailed } from "./classify.ts";
 import { matchLocation } from "./location.ts";
 import { excerpt } from "./text.ts";
 import type { NormalizedJob, PostedAtKind } from "./types.ts";
@@ -38,13 +38,24 @@ export function str(v: unknown): string {
   return typeof v === "string" ? v : "";
 }
 
+/** "llm:3,rag:1,anthropic:5~": a trailing ~ marks a term discounted as company boilerplate. */
+function formatTerms(terms: Record<string, number>, discounted: Record<string, number>): string | null {
+  const parts = [
+    ...Object.entries(terms).map(([k, v]) => `${k}:${v}`),
+    ...Object.entries(discounted).map(([k, v]) => `${k}:${v}~`),
+  ];
+  return parts.length > 0 ? parts.join(",") : null;
+}
+
 export function normalizeBoard(raws: RawJob[], opts: { aiNative: boolean }): ParsedBoard {
   const jobs: NormalizedJob[] = [];
+  // Computed over every posting on the board (any country), so a blurb repeated in most of them is spotted.
+  const boilerplate = boilerplateTerms(raws.map((r) => r.bodyText));
   for (const r of raws) {
     if (!r.id || !r.title) continue;
     const loc = matchLocation(r.locations, r.countryHint);
     if (!loc.canadian) continue;
-    const c = classifyDetailed({ title: r.title, body: r.bodyText, aiNative: opts.aiNative });
+    const c = classifyDetailed({ title: r.title, body: r.bodyText, aiNative: opts.aiNative, ignoreTerms: boilerplate });
     jobs.push({
       id: r.id,
       title: r.title.trim(),
@@ -59,7 +70,7 @@ export function normalizeBoard(raws: RawJob[], opts: { aiNative: boolean }): Par
       descriptionExcerpt: r.bodyText ? excerpt(r.bodyText) : null,
       aiMentions: c.signal.mentions,
       aiDistinct: c.signal.distinct,
-      aiTerms: c.signal.mentions > 0 ? Object.entries(c.signal.terms).map(([k, v]) => `${k}:${v}`).join(",") : null,
+      aiTerms: formatTerms(c.signal.terms, c.signal.discounted),
       categoryReason: c.reason,
     });
   }

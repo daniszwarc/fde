@@ -1,6 +1,7 @@
 // Usage:
 //   node src/cli.ts run                       fetch every board in data/companies.json, update the DB
-//   node src/cli.ts discover <name|slug>...   find which ATS a company uses, with sample job titles
+//   node src/cli.ts discover <name|ats:slug>...  find which ATS a company uses, with sample job titles
+//   node src/cli.ts detect [Name=]<careers-url>...  read which ATS a company's own careers page uses
 //   node src/cli.ts ack <ats> <board>         accept a flagged board's smaller size as the new normal
 //   node src/cli.ts sample [--n 60] [--family engineering,fde|all] [--format md|jsonl] [--out file]
 //                                             export real descriptions with their tags, to review/tune the ai-dev rule
@@ -12,6 +13,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { openDb, openDbReadOnly } from "./db.ts";
+import { detect, formatDetect } from "./detect.ts";
 import { discover, formatDiscovery } from "./discover.ts";
 import { createHttp } from "./http.ts";
 import { formatSummary, pingHealthcheck, runAll } from "./run.ts";
@@ -20,7 +22,9 @@ import { acknowledgeBoard } from "./sync.ts";
 import type { Company } from "./types.ts";
 
 const USER_AGENT = process.env.USER_AGENT ?? "ca-ai-jobs/0.1 (contact: dani@daniszwarc.com)";
-const ATS = new Set(["greenhouse", "lever", "ashby"]);
+// Dots are real (Ashby board "mistral.ai"), but a slug may not START with one, so "." and ".." can never reach a URL.
+const SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
+const ATS = new Set(["greenhouse", "lever", "ashby", "workable"]);
 
 export function loadCompanies(path: string): Company[] {
   const data: unknown = JSON.parse(readFileSync(path, "utf8"));
@@ -30,7 +34,7 @@ export function loadCompanies(path: string): Company[] {
     if (typeof c?.name !== "string" || !c.name) throw bad("name must be a non-empty string");
     if (!ATS.has(c.ats)) throw bad(`ats must be one of ${[...ATS].join(", ")}`);
     // Slugs end up inside URLs, so only accept URL-safe characters.
-    if (typeof c.slug !== "string" || !/^[A-Za-z0-9_-]+$/.test(c.slug)) throw bad("slug must match [A-Za-z0-9_-]+");
+    if (typeof c.slug !== "string" || !SLUG_RE.test(c.slug)) throw bad("slug must match [A-Za-z0-9][A-Za-z0-9_.-]*");
     return { name: c.name, ats: c.ats, slug: c.slug, aiNative: c.aiNative === true };
   });
 }
@@ -44,6 +48,7 @@ async function main(): Promise<number> {
       family: { type: "string", default: "engineering,fde" },
       format: { type: "string", default: "md" },
       out: { type: "string" },
+      "no-guess": { type: "boolean", default: false },
     },
   });
   const [cmd, ...rest] = positionals;
@@ -75,6 +80,22 @@ async function main(): Promise<number> {
     }
     const results = await discover(http, rest, { samples: Math.max(1, Number(values.samples) || 5) });
     console.log(formatDiscovery(results));
+    return 0;
+  }
+
+  if (cmd === "detect") {
+    if (rest.length === 0) {
+      console.error('Usage: detect [Name=]<careers-url> [...]   (e.g. detect "Cohere=https://cohere.com/careers")');
+      return 1;
+    }
+    const results: Parameters<typeof formatDetect>[0] = [];
+    for (const arg of rest) {
+      const m = /^([^=:/]+)=(.+)$/.exec(arg);
+      const label = m ? m[1]!.trim() : null;
+      const url = m ? m[2]! : arg;
+      results.push({ label, result: await detect(http, url, { guess: values["no-guess"] !== true }) });
+    }
+    console.log(formatDetect(results));
     return 0;
   }
 
