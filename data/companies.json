@@ -1,5 +1,16 @@
 [
   { "name": "Cohere", "ats": "ashby", "slug": "cohere", "aiNative": true },
   { "name": "Wealthsimple", "ats": "ashby", "slug": "wealthsimple" },
-  { "name": "Faire", "ats": "greenhouse", "slug": "faire" }
+  { "name": "Faire", "ats": "greenhouse", "slug": "faire" },
+
+  { "name": "Waabi", "ats": "lever", "slug": "waabi", "aiNative": true },
+  { "name": "Baseten", "ats": "ashby", "slug": "baseten", "aiNative": true },
+  { "name": "Saris AI", "ats": "ashby", "slug": "saris-ai", "aiNative": true },
+
+  { "name": "Elastic", "ats": "greenhouse", "slug": "elastic" },
+  { "name": "EQ Bank", "ats": "lever", "slug": "eqbank" },
+  { "name": "Camunda", "ats": "ashby", "slug": "camunda" },
+  { "name": "Greenlight Consulting", "ats": "greenhouse", "slug": "greenlightconsulting" },
+  { "name": "CoLab Software", "ats": "greenhouse", "slug": "colabsoftware" },
+  { "name": "CommerceIQ", "ats": "greenhouse", "slug": "commerceiq" }
 ]
