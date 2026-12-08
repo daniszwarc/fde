@@ -127,7 +127,7 @@ Shared types, including the `Family` and `Category` unions. Read this first when
 **Misunderstood:** the page is complete HTML before any JavaScript runs. The filter form is `hidden` until the script starts. The script only shows or hides existing `<li>` rows and keeps state in the URL.
 
 ### `test/`
-17 files, 336 tests, no network (fixtures in `test/fixtures/`). Run with `npm test`. They cover each module, plus the build guards and the age-filter boundaries. **Misunderstood:** tests exist for the filter logic in `site/assets/filter.js` through direct import, but the DOM wiring in `app.js` has no automated test (I verified it by hand in a browser).
+17 files, 344 tests, no network (fixtures in `test/fixtures/`). Run with `npm test`. They cover each module, plus the build guards and the age-filter boundaries. **Misunderstood:** tests exist for the filter logic in `site/assets/filter.js` through direct import, but the DOM wiring in `app.js` has no automated test (I verified it by hand in a browser).
 
 ### `data/`
 Only `companies.json` is tracked (`.gitignore`). The rest is runtime: `jobs.db` (+ `-wal`, `-shm`), `raw/` (gzipped API responses, kept `RAW_KEEP_DAYS`, default 3), `public/`, `site/`. **Misunderstood:** `companies.json` is mounted at runtime, not baked into the image, so editing it needs no rebuild.

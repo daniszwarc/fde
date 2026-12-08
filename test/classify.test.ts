@@ -420,3 +420,36 @@ test("'hw' and 'chip' match whole words only", () => {
   assert.equal(classify({ title: "AI Engineer, Chipotle Loyalty", body: "", aiNative: false }).category, "ai-engineer");
   assert.equal(classify({ title: "AI Engineer, Whwhw", body: "", aiNative: false }).category, "ai-engineer");
 });
+
+// ---- "Deployment Strategist" is an FDE role (Mistral titles, as written on the board) -------------------
+
+for (const title of [
+  "AI Deployment Strategist",
+  "AI Deployment Strategist, Science - EMEA",
+  "AI Deployment Strategist, Defense - UK",
+  "Senior AI Deployment Strategist",
+  "Associate AI Deployment Strategist",
+  "Founding Program Lead AI Deployment Strategist, South Korea",
+]) {
+  test(`"${title}" is an FDE role, with or without the AI-native flag`, () => {
+    for (const aiNative of [false, true]) {
+      const d = classifyDetailed({ title, body: "", aiNative });
+      assert.equal(d.family, "fde");
+      assert.equal(d.category, "fde");
+      assert.equal(d.reason, "fde-title");
+    }
+  });
+}
+
+test("other 'strategist' titles are not FDE roles", () => {
+  for (const title of ["SEO/AEO Content Strategist", "Contract Operations Strategist", "Global B2B Website Strategist", "Senior Business Strategist (Consulting)", "Sr. MarTech Platform Strategist, Integrated Programs"]) {
+    assert.equal(familyOf(title), "other", title);
+    assert.equal(classify({ title, body: heavyAi, aiNative: true }).category, null, title);
+  }
+});
+
+test("'deployment' in other titles does not make an FDE role", () => {
+  assert.equal(familyOf("Product Manager, Deployment"), "product-or-program");
+  assert.notEqual(familyOf("Software Engineer, Cluster Deployment"), "fde");
+  assert.notEqual(familyOf("Deployment Network Manager – Global Data Center Build and Deploy"), "fde");
+});
