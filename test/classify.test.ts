@@ -103,8 +103,8 @@ for (const title of [
   "QA Engineer",
   "DevOps Engineer",
 ]) {
-  test(`ai-dev: "${title}" stays untagged even with an AI-heavy description`, () => {
-    assert.equal(classify({ title, body: heavyAi, aiNative: false }).category, null);
+  test(`ai-dev: "${title}" stays untagged with a weak AI description (one mention)`, () => {
+    assert.equal(classify({ title, body: oneMention, aiNative: false }).category, null);
   });
 }
 
@@ -211,7 +211,8 @@ test("security exemption: a security title is kept when it also names agents, AI
   // For non-AI-native companies the exemption only removes the title block: the body rule still decides
   assert.equal(cat("Security Engineer, Agent Platform", false, heavyAi), "ai-dev");
   assert.equal(cat("Security Engineer, Agent Platform", false, "nothing about it"), null);
-  assert.equal(cat("Security Engineer", false, heavyAi), null);
+  assert.equal(cat("Security Engineer", false, oneMention), null);
+  assert.equal(cat("Security Engineer", false, heavyAi), "ai-dev"); // a strongly-AI description overrides the exclusion
 });
 
 // ---- boilerplate discount (decision: terms in most of a company's postings, when it has 5+) -------------------
@@ -348,8 +349,8 @@ test("weak terms never change title-based or AI-native decisions", () => {
 });
 
 for (const title of ["Senior System Reliability Engineer", "Systems Reliability Engineer", "Staff Site Reliability Engineer", "SRE"]) {
-  test(`ai-dev: "${title}" is excluded like SRE, even with an AI-heavy description`, () => {
-    const d = classifyDetailed({ title, body: heavyAi, aiNative: false });
+  test(`ai-dev: "${title}" is excluded like SRE unless the description is strongly AI`, () => {
+    const d = classifyDetailed({ title, body: oneMention, aiNative: false });
     assert.equal(d.category, null);
     assert.equal(d.reason, "excluded-title");
   });
@@ -519,4 +520,47 @@ test("ai-dev thresholds: 3 mentions, 2 distinct terms, 2 strong mentions", () =>
 
 test("ai-dev: the same term twice plus another strong term qualifies", () => {
   assert.equal(classify({ title: "Backend Developer", body: "Build on LLM APIs. The LLM layer uses RAG.", aiNative: false }).category, "ai-dev");
+});
+
+// ---- title exclusions give way to a strong AI description ------------------------------------------------
+
+for (const title of [
+  "Staff Product Security Engineer, Reviews",
+  "Senior System Reliability Engineer",
+  "Senior Software Development Engineer in Test (SDET)",
+  "Senior Data Engineer - Palantir Foundry (Hybrid, Canada)",
+  "Senior Engineering Manager - Analytics Platform",
+  "DevOps Engineer",
+]) {
+  test(`excluded title "${title}" is ai-dev when the description has 2+ strong AI mentions`, () => {
+    const d = classifyDetailed({ title, body: heavyAi, aiNative: false });
+    assert.equal(d.category, "ai-dev");
+    assert.equal(d.reason, "ai-body");
+  });
+}
+
+test("excluded titles stay excluded on weaker evidence", () => {
+  const run = (body: string) => classifyDetailed({ title: "Senior Data Engineer", body, aiNative: false });
+  for (const [what, body] of [
+    ["nothing", ""],
+    ["one strong mention", "We use an LLM in one place."],
+    ["two strong mentions, nothing else", "We use an LLM and machine learning."], // only 2 mentions
+    ["one strong mention plus agent wording (the Okta pattern)", oneStrongPlusAgents],
+    ["agent wording only", weakOnly],
+    ["coding-tool wording", "Use Claude Code and Cursor daily. AI-assisted development is expected."],
+  ] as const) {
+    const d = run(body);
+    assert.equal(d.category, null, what);
+    assert.equal(d.reason, "excluded-title", what);
+  }
+});
+
+test("a non-engineering family never reaches the body rule, whatever the description says", () => {
+  assert.equal(classify({ title: "Customer Support Engineer", body: heavyAi, aiNative: false }).category, null);
+  assert.equal(classify({ title: "Product Manager, Data", body: heavyAi, aiNative: false }).category, null);
+});
+
+test("AI-native company: an excluded title is ai-company only when its own description is strongly AI", () => {
+  assert.equal(classify({ title: "Data Engineer", body: "", aiNative: true }).category, null);
+  assert.equal(classify({ title: "Data Engineer", body: heavyAi, aiNative: true }).category, "ai-company");
 });

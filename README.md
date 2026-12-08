@@ -157,7 +157,8 @@ Fonts are self-hosted variable WOFF2 files (Latin subset) from the Fontsource pa
 ## Tuning the ai-dev rule
 
 The rule for a non-AI-native company: the title is not on the exclusion list (data, QA, DevOps, SRE and system
-reliability, security unless it is about AI, and so on) and the description has at least 3 mentions of at least 2
+reliability, security unless it is about AI, and so on) or the description is strongly AI (3 mentions, 2 distinct terms,
+2 or more of them technology terms), and the description has at least 3 mentions of at least 2
 distinct AI terms, and either at least 2 mentions of real technology terms (LLM, RAG, machine learning, OpenAI,
 LangChain, LangGraph...) or 1 such mention plus at least 2 agent-term mentions. "Agentic" and "AI agent" count toward
 the totals but cannot qualify a role without a technology term, because they also describe how a team works (AI coding

@@ -110,6 +110,14 @@ export function bodyPasses(sig: AiSignal): boolean {
   return sig.strong >= AI_BODY_MIN_STRONG || (sig.strong >= AI_BODY_ALT_MIN_STRONG && sig.mentions - sig.strong >= AI_BODY_ALT_MIN_WEAK);
 }
 
+/**
+ * The strict form of the body rule (2+ strong mentions, no agent-wording alternative). A title on the weak-exclusion
+ * list (data, security, SRE, QA, manager...) only gives way to this, never to the alternative.
+ */
+export function bodyIsStronglyAi(sig: AiSignal): boolean {
+  return sig.mentions >= AI_BODY_MIN_MENTIONS && sig.distinct >= AI_BODY_MIN_DISTINCT && sig.strong >= AI_BODY_MIN_STRONG;
+}
+
 export function aiBodySignal(body: string, ignore: ReadonlySet<string> = new Set()): AiSignal {
   const terms: Record<string, number> = {};
   const discounted: Record<string, number> = {};
@@ -188,7 +196,7 @@ export function classifyDetailed(input: {
 
   if (isAiHardwareTitle(t)) return out(null, "ai-hardware-title");
   if (AI_TITLE.test(t) || APPLIED_SCIENTIST.test(t)) return out("ai-engineer", "ai-title");
-  if (weakExcluded(t)) return out(null, "excluded-title");
+  if (weakExcluded(t) && !bodyIsStronglyAi(signal)) return out(null, "excluded-title");
   if (input.aiNative) return out("ai-company", "ai-native-company");
 
   if (bodyPasses(signal)) return out("ai-dev", "ai-body");

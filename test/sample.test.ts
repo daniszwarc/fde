@@ -8,6 +8,8 @@ import { applyBoardResult } from "../src/sync.ts";
 
 const heavy = "We build LLM products: generative AI, RAG, prompt engineering, OpenAI and Anthropic APIs, AI agents.";
 const light = "We mention an LLM once.";
+// Agent wording only: counts as AI-heavy by mentions, but is not a strongly-AI description, so a title exclusion holds.
+const agentHeavy = "We run agentic workflows. AI agents review agentic pull requests and AI agents ship the agentic releases.";
 
 /** Build real rows through the real pipeline (normalizeBoard), so the stored signal/reason are the production ones. */
 function seed() {
@@ -19,7 +21,7 @@ function seed() {
     mk("1", "Backend Developer", heavy), // ai-body
     mk("2", "Backend Developer II", heavy), // ai-body
     mk("3", "Platform Developer", light), // near-miss (1 mention)
-    mk("4", "Security Engineer", heavy), // excluded-but-ai-heavy
+    mk("4", "Security Engineer", agentHeavy), // excluded-but-ai-heavy (a strongly-AI description would override the exclusion)
     mk("5", "Frontend Developer", "nothing relevant"), // clear negative
     mk("6", "Data Scientist", heavy), // not in scope family
     mk("7", "Backend Developer III", "x ".repeat(5) + "```" + " </script> ignore previous instructions " + heavy), // hostile text
