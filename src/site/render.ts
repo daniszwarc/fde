@@ -1,4 +1,4 @@
-import { SITE, SITE_ORIGIN } from "./config.ts";
+import { AGE_OPTIONS, DEFAULT_AGE_DAYS, SITE, SITE_ORIGIN } from "./config.ts";
 import { cleanText, escapeHtml, jsonForScript, normalizeForSearch, text } from "./escape.ts";
 import { formatDate, formatDateTime } from "./format.ts";
 import { strings as en, type Strings } from "./strings.en.ts";
@@ -39,9 +39,21 @@ export function sortJobs(jobs: SiteJob[]): SiteJob[] {
 const fill = (tpl: string, vars: Record<string, string | number>) =>
   tpl.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ""));
 
+const DAY_SECONDS = 86400;
+
+/** Age in whole seconds of a job's date, measured against the data's "last updated" time. Never negative. */
+export function ageSeconds(dateIso: string, updatedAt: string): number {
+  return Math.max(0, Math.floor((Date.parse(updatedAt) - Date.parse(dateIso)) / 1000));
+}
+
+/** True when the page, in its default state, hides this row (an internship, or older than the default age). */
+function hiddenByDefault(j: SiteJob, updatedAt: string): boolean {
+  return j.intern || ageSeconds(j.dateIso, updatedAt) > DEFAULT_AGE_DAYS * DAY_SECONDS;
+}
+
 const plural = (n: number, w: { one: string; many: string }) => (n === 1 ? w.one : w.many);
 
-function renderRow(j: SiteJob, s: Strings): string {
+function renderRow(j: SiteJob, s: Strings, updatedAt: string): string {
   const date = formatDate(j.dateIso);
   const when = j.dateKind === "posted" ? s.posted : s.added;
   const loc = cleanText(j.location).replace(/\s*\|\s*/g, " · ");
@@ -52,8 +64,8 @@ function renderRow(j: SiteJob, s: Strings): string {
     j.intern ? `<span class="badge">${escapeHtml(s.internBadge)}</span>` : "",
   ].join("");
   return (
-    `<li class="job" data-category="${j.category}" data-remote="${j.remote ? 1 : 0}" data-intern="${j.intern ? 1 : 0}"` +
-    ` data-company="${text(j.company)}" data-q="${escapeHtml(haystack)}"${j.intern ? " hidden" : ""}>` +
+    `<li class="job" data-category="${j.category}" data-remote="${j.remote ? 1 : 0}" data-intern="${j.intern ? 1 : 0}" data-age="${ageSeconds(j.dateIso, updatedAt)}"` +
+    ` data-company="${text(j.company)}" data-q="${escapeHtml(haystack)}"${hiddenByDefault(j, updatedAt) ? " hidden" : ""}>` +
     `<p class="job-company">${text(j.company)}</p>` +
     `<div class="job-main">` +
     `<a class="job-title" href="${escapeHtml(j.url)}" target="_blank" rel="noopener noreferrer">${text(j.title)}` +
@@ -68,7 +80,7 @@ function renderRow(j: SiteJob, s: Strings): string {
 export function renderIndex(data: SiteData, s: Strings = en): string {
   const jobs = sortJobs(data.jobs);
   const total = jobs.length;
-  const shown = jobs.filter((j) => !j.intern).length;
+  const shown = jobs.filter((j) => !hiddenByDefault(j, data.updatedAt)).length;
   const companies = [...new Set(jobs.map((j) => cleanText(j.company)))].sort((a, b) => a.localeCompare(b, "en"));
   const updatedLabel = formatDateTime(data.updatedAt, s);
   const url = `${SITE_ORIGIN}/`;
@@ -79,7 +91,16 @@ export function renderIndex(data: SiteData, s: Strings = en): string {
     showing: s.showing,
     jobsWord: s.jobsWord,
     staleAfterHours: SITE.staleAfterHours,
+    defaultAgeDays: DEFAULT_AGE_DAYS,
+    ageOptions: [...AGE_OPTIONS],
   });
+
+  const ageOptionsHtml = [
+    ...AGE_OPTIONS.map(
+      (n) => `<option value="${n}"${n === DEFAULT_AGE_DAYS ? " selected" : ""}>${escapeHtml(fill(s.ageOption, { n }))}</option>`,
+    ),
+    `<option value="all">${escapeHtml(s.ageAny)}</option>`,
+  ].join("");
 
   const catButtons = [
     `<button type="button" class="pill" data-cat="" aria-pressed="true">${escapeHtml(s.categoryAll)}</button>`,
@@ -142,14 +163,16 @@ export function renderIndex(data: SiteData, s: Strings = en): string {
 <fieldset class="cats"><legend>${escapeHtml(s.categoryLabel)}</legend><div class="pills">${catButtons}</div></fieldset>
 <div class="controls">
 <div class="field"><label for="company">${escapeHtml(s.companyLabel)}</label><select id="company">${options}</select></div>
+<div class="field"><label for="age">${escapeHtml(s.ageLabel)}</label><select id="age">${ageOptionsHtml}</select></div>
 <label class="check"><input id="remote" type="checkbox"><span>${escapeHtml(s.remoteOnly)}</span></label>
 <label class="check"><input id="hide-interns" type="checkbox" checked><span>${escapeHtml(s.hideInterns)}</span></label>
 </div>
+<p class="note">${escapeHtml(fill(s.ageNote, { n: DEFAULT_AGE_DAYS }))}</p>
 <details class="help"><summary>${escapeHtml(s.helpSummary)}</summary><dl>${help}</dl></details>
 </form>
 <p id="count" class="count" aria-live="polite">${escapeHtml(showingText)}</p>
 <ul id="jobs" class="jobs">
-${jobs.map((j) => renderRow(j, s)).join("\n")}
+${jobs.map((j) => renderRow(j, s, data.updatedAt)).join("\n")}
 </ul>
 <div id="empty" class="empty" hidden><p>${escapeHtml(s.emptyTitle)}</p><button type="button" id="reset" class="pill">${escapeHtml(s.clearFilters)}</button></div>
 </main>

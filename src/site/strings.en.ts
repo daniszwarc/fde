@@ -23,6 +23,12 @@ export type Strings = {
   categories: Record<"fde" | "ai-engineer" | "ai-dev" | "ai-company", { label: string; help: string }>;
   companyLabel: string;
   allCompanies: string;
+  ageLabel: string;
+  /** Template: {n} days. */
+  ageOption: string;
+  ageAny: string;
+  /** Template: {n} is the configured default number of days. */
+  ageNote: string;
   remoteOnly: string;
   hideInterns: string;
   helpSummary: string;
@@ -81,6 +87,10 @@ export const strings: Strings = {
   },
   companyLabel: "Company",
   allCompanies: "All companies",
+  ageLabel: "Posted",
+  ageOption: "Last {n} days",
+  ageAny: "Any time",
+  ageNote: "A job older than {n} days may be an evergreen posting.",
   remoteOnly: "Remote only",
   hideInterns: "Hide internships",
   helpSummary: "What do the categories mean?",

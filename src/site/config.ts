@@ -11,6 +11,11 @@ export const SITE = {
   staleAfterHours: 48,
 } as const;
 
+/** Age filter ("Posted"): the choices offered, in days. "Any time" is always offered as well. */
+export const AGE_OPTIONS = [30, 60, 90] as const;
+/** The age filter's default. Must be one of AGE_OPTIONS. Change it here and nowhere else. */
+export const DEFAULT_AGE_DAYS = 90;
+
 export const SITE_ORIGIN = `https://${SITE.hostname}`;
 
 /** Publishing rules for build-site. */

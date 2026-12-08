@@ -230,6 +230,10 @@ input[type="search"]::-webkit-search-cancel-button {
   margin: 0;
   accent-color: var(--ink);
 }
+.note {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
 .help summary {
   display: inline-block;
   cursor: pointer;
@@ -400,14 +404,15 @@ input[type="search"]::-webkit-search-cancel-button {
     grid-column: 1 / -1;
   }
   .controls {
-    grid-template-columns: minmax(12rem, 18rem) auto auto;
+    grid-template-columns: minmax(12rem, 18rem) minmax(10rem, 13rem) auto auto;
     justify-content: start;
     column-gap: 1.75rem;
   }
   .cats {
     grid-column: 1 / -1;
   }
-  .help {
+  .help,
+  .note {
     grid-column: 1 / -1;
   }
   .help dl {

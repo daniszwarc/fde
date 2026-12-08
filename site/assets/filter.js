@@ -4,8 +4,11 @@ export const CATEGORIES = ["fde", "ai-engineer", "ai-dev", "ai-company"];
 
 const MAX_TEXT = 100;
 
-export function defaultState() {
-  return { q: "", cat: "", company: "", remote: false, interns: false };
+const DAY_SECONDS = 86400;
+
+/** cfg: { defaultAge: number (days), ageOptions: number[] (days) }. state.age is a number of days, or null for "any time". */
+export function defaultState(cfg) {
+  return { q: "", cat: "", company: "", remote: false, interns: false, age: cfg.defaultAge };
 }
 
 /** Lower-case, accent-free text for searching. Must match normalizeForSearch() in src/site/escape.ts. */
@@ -14,32 +17,41 @@ export function normalize(s) {
 }
 
 /** State from a URL query string. Unknown or malformed values fall back to the defaults. */
-export function parseState(search) {
+export function parseState(search, cfg) {
   const p = new URLSearchParams(search);
-  const s = defaultState();
+  const s = defaultState(cfg);
   s.q = (p.get("q") ?? "").slice(0, MAX_TEXT);
   const cat = p.get("cat") ?? "";
   s.cat = CATEGORIES.includes(cat) ? cat : "";
   s.company = (p.get("company") ?? "").slice(0, MAX_TEXT);
   s.remote = p.get("remote") === "1";
   s.interns = p.get("interns") === "1"; // true = show internships (the default hides them)
+  const age = p.get("age");
+  if (age === "all") s.age = null;
+  else if (age !== null && /^\d+$/.test(age) && cfg.ageOptions.includes(Number(age))) s.age = Number(age);
   return s;
 }
 
 /** Query string (without "?") holding only what differs from the defaults. */
-export function serializeState(state) {
+export function serializeState(state, cfg) {
   const p = new URLSearchParams();
   if (state.q) p.set("q", state.q);
   if (state.cat) p.set("cat", state.cat);
   if (state.company) p.set("company", state.company);
   if (state.remote) p.set("remote", "1");
   if (state.interns) p.set("interns", "1");
+  if (state.age !== cfg.defaultAge) p.set("age", state.age === null ? "all" : String(state.age));
   return p.toString();
 }
 
-/** job: { category, remote, intern, company, q } where q is the pre-normalised "title company location". */
+/**
+ * job: { category, remote, intern, company, q, age } where q is the pre-normalised "title company location" and age
+ * is the job's age in whole seconds, measured by the generator against the data's "last updated" time (never the
+ * visitor's clock). A job exactly N days old is still inside "Last N days".
+ */
 export function matches(job, state) {
   if (job.intern && !state.interns) return false;
+  if (state.age !== null && job.age > state.age * DAY_SECONDS) return false;
   if (state.remote && !job.remote) return false;
   if (state.cat && job.category !== state.cat) return false;
   if (state.company && job.company !== state.company) return false;

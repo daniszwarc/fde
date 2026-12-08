@@ -58,6 +58,11 @@ fetcher (cron)  ->  data/public/jobs.public.db  ->  site-build  ->  data/site/re
   storage, no third-party requests, no external fonts. Text is escaped, links are https only and open the original
   posting in a new tab with `rel="noopener noreferrer"`.
 - Dates are formatted from the data (not the build clock) in America/Toronto, shown as ET.
+- The "Posted" filter hides jobs older than `DEFAULT_AGE_DAYS` (90, in `src/site/config.ts`; the choices are
+  `AGE_OPTIONS`) until the visitor picks another window. A job's age is the difference between the date the list sorts
+  by (`posted_at` when it is a real publish date, else `first_seen_at`) and the data's "last updated" time, so it never
+  depends on the visitor's clock or the build clock. The generated HTML already hides those rows, so the page without
+  JavaScript matches the default view. `?age=30|60|90|all` in the URL reproduces a view; the default is not written.
 - The site title, hostname and time zone are in `src/site/config.ts`. Every visible string is in
   `src/site/strings.en.ts`; a French version is a second file with the same shape.
 

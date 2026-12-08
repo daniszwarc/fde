@@ -2,10 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { SITE, SITE_ORIGIN } from "../src/site/config.ts";
+import { AGE_OPTIONS, DEFAULT_AGE_DAYS, SITE, SITE_ORIGIN } from "../src/site/config.ts";
 import { cleanText, escapeHtml, jsonForScript, normalizeForSearch, safeHttpsUrl, text } from "../src/site/escape.ts";
 import { formatDate, formatDateTime, isoDate } from "../src/site/format.ts";
-import { renderIndex, renderRobots, renderSitemap, sortJobs, type SiteJob } from "../src/site/render.ts";
+import { ageSeconds, renderIndex, renderRobots, renderSitemap, sortJobs, type SiteJob } from "../src/site/render.ts";
 import { strings } from "../src/site/strings.en.ts";
 import { normalize as clientNormalize } from "../site/assets/filter.js";
 
@@ -185,6 +185,80 @@ test("copy has no em dashes (site strings, templates, styles, scripts, generator
   for (const d of ["src/site", "site"]) walk(d);
   files.push("README.md", "compose.yaml", "Dockerfile");
   for (const f of files) assert.ok(!readFileSync(f, "utf8").includes("—"), `em dash in ${f}`);
+});
+
+// ---- age filter (pre-rendered default state) ---------------------------------------------------------------
+
+const DAY_MS = 86400_000;
+const ago = (days: number, extraSeconds = 0) => new Date(Date.parse(UPDATED) - days * DAY_MS - extraSeconds * 1000).toISOString();
+const rowFor = (html: string, key: string) => new RegExp(`<li class="job"[^>]*data-q="[^"]*${key}[^"]*"[^>]*>`).exec(html)![0];
+
+test("ageSeconds is measured against the data's last-updated time, never the clock, and is never negative", () => {
+  assert.equal(ageSeconds(ago(30), UPDATED), 30 * 86400);
+  assert.equal(ageSeconds(ago(0, 1), UPDATED), 1);
+  assert.equal(ageSeconds("2027-01-01T00:00:00Z", UPDATED), 0, "a date after the data time clamps to 0");
+});
+
+test("default-state HTML hides rows older than the default age, exactly on the boundary", () => {
+  const html = renderIndex({
+    jobs: [
+      job({ key: "fresh", title: "Fresh role", dateIso: ago(3) }),
+      job({ key: "edge", title: "Edge role", dateIso: ago(DEFAULT_AGE_DAYS) }), // exactly N days: still shown
+      job({ key: "late", title: "Late role", dateIso: ago(DEFAULT_AGE_DAYS, 1) }), // one second older: hidden
+      job({ key: "old", title: "Old role", dateIso: ago(400) }),
+    ],
+    updatedAt: UPDATED,
+  });
+  assert.ok(!/ hidden>/.test(rowFor(html, "fresh")));
+  assert.ok(!/ hidden>/.test(rowFor(html, "edge")));
+  assert.match(rowFor(html, "late"), / hidden>/);
+  assert.match(rowFor(html, "old"), / hidden>/);
+  assert.ok(rowFor(html, "edge").includes(`data-age="${DEFAULT_AGE_DAYS * 86400}"`));
+  // "Showing N of M": M stays the total, N is what the default state shows.
+  assert.ok(html.includes("Showing 2 of 4 jobs"));
+  assert.ok(html.includes("<b>4</b> jobs"));
+});
+
+test("jobs dated by first_seen_at (dateKind 'added') are aged the same way", () => {
+  const html = renderIndex({
+    jobs: [
+      job({ key: "seenold", title: "Seen long ago", dateKind: "added", dateIso: ago(200) }),
+      job({ key: "seennew", title: "Seen lately", dateKind: "added", dateIso: ago(2) }),
+    ],
+    updatedAt: UPDATED,
+  });
+  assert.match(rowFor(html, "long ago"), / hidden>/);
+  assert.ok(!/ hidden>/.test(rowFor(html, "lately")));
+  assert.ok(html.includes("Added "), "labelled Added");
+});
+
+test("an internship that is also too old is hidden once, and the count adds up", () => {
+  const html = renderIndex({
+    jobs: [job({ key: "a" }), job({ key: "b", title: "ML Intern", intern: true }), job({ key: "c", title: "Ancient", dateIso: ago(500) })],
+    updatedAt: UPDATED,
+  });
+  assert.ok(html.includes("Showing 1 of 3 jobs"));
+});
+
+test("the Posted select offers 30, 60, 90 days and Any time, with the configured default selected", () => {
+  const html = renderIndex({ jobs: [job()], updatedAt: UPDATED });
+  const select = /<select id="age">(.*?)<\/select>/.exec(html)![1]!;
+  const options = [...select.matchAll(/<option value="([^"]+)"( selected)?>([^<]+)<\/option>/g)].map((m) => [m[1], !!m[2], m[3]]);
+  assert.deepEqual(
+    options,
+    [...AGE_OPTIONS.map((n) => [String(n), n === DEFAULT_AGE_DAYS, `Last ${n} days`]), ["all", false, "Any time"]],
+  );
+  assert.deepEqual(AGE_OPTIONS, [30, 60, 90]);
+  assert.match(html, /<label for="age">Posted<\/label>/);
+});
+
+test("the note and the script settings use the configured default, not a hardcoded number", () => {
+  const html = renderIndex({ jobs: [job()], updatedAt: UPDATED });
+  assert.ok(html.includes(`<p class="note">A job older than ${DEFAULT_AGE_DAYS} days may be an evergreen posting.</p>`));
+  assert.equal(strings.ageNote.replace("{n}", "45"), "A job older than 45 days may be an evergreen posting.");
+  const json = JSON.parse(/<script type="application\/json" id="i18n">(.*?)<\/script>/.exec(html)![1]!);
+  assert.equal(json.defaultAgeDays, DEFAULT_AGE_DAYS);
+  assert.deepEqual(json.ageOptions, [...AGE_OPTIONS]);
 });
 
 // ---- the client script and styles ---------------------------------------------------------------------------

@@ -7,6 +7,7 @@ const $ = (id) => document.getElementById(id);
 const form = $("filters");
 const list = $("jobs");
 const i18n = JSON.parse($("i18n").textContent);
+const cfg = { defaultAge: i18n.defaultAgeDays, ageOptions: i18n.ageOptions };
 
 const rows = [...list.children].map((el) => ({
   el,
@@ -15,20 +16,23 @@ const rows = [...list.children].map((el) => ({
   intern: el.dataset.intern === "1",
   company: el.dataset.company ?? "",
   q: el.dataset.q ?? "",
+  age: Number(el.dataset.age),
 }));
 
 const q = $("q");
 const company = $("company");
+const age = $("age");
 const remote = $("remote");
 const hideInterns = $("hide-interns");
 const pills = [...form.querySelectorAll(".pill[data-cat]")];
 
-let state = parseState(location.search);
+let state = parseState(location.search, cfg);
 
 function applyToControls() {
   q.value = state.q;
   company.value = [...company.options].some((o) => o.value === state.company) ? state.company : "";
   state.company = company.value;
+  age.value = state.age === null ? "all" : String(state.age);
   remote.checked = state.remote;
   hideInterns.checked = !state.interns;
   for (const p of pills) p.setAttribute("aria-pressed", String(p.dataset.cat === state.cat));
@@ -43,7 +47,7 @@ function render() {
   }
   $("count").textContent = formatShowing(i18n.showing, shown, rows.length, i18n.jobsWord);
   $("empty").hidden = shown !== 0;
-  const qs = serializeState(state);
+  const qs = serializeState(state, cfg);
   history.replaceState(null, "", qs ? `?${qs}` : location.pathname);
 }
 
@@ -54,6 +58,10 @@ q.addEventListener("input", () => {
 });
 company.addEventListener("change", () => {
   state.company = company.value;
+  render();
+});
+age.addEventListener("change", () => {
+  state.age = age.value === "all" ? null : Number(age.value);
   render();
 });
 remote.addEventListener("change", () => {
@@ -72,7 +80,7 @@ for (const p of pills) {
   });
 }
 $("reset").addEventListener("click", () => {
-  state = parseState("");
+  state = parseState("", cfg);
   applyToControls();
   render();
   q.focus();
