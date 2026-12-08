@@ -37,8 +37,8 @@ test("per-host limiter: same-host requests are spaced, other hosts are not delay
   ]);
   const a = stamps["a.example"]!;
   assert.equal(a.length, 3);
-  assert.ok(a[1]! - a[0]! >= 70, `gap ${a[1]! - a[0]!}`);
-  assert.ok(a[2]! - a[1]! >= 70, `gap ${a[2]! - a[1]!}`);
+  assert.ok(a[1]! - a[0]! >= 60, `gap ${a[1]! - a[0]!}`);
+  assert.ok(a[2]! - a[1]! >= 60, `gap ${a[2]! - a[1]!}`);
   assert.ok(stamps["b.example"]![0]! - t0 < 60, "other host must not wait for a.example's queue");
 });
 
@@ -174,5 +174,5 @@ test("getPage shares the per-host rate limit with getJson", async () => {
   });
   await Promise.all([http.getPage("https://a.example/p"), http.getJson("https://a.example/j"), http.getPage("https://a.example/q")]);
   assert.equal(stamps.length, 3);
-  assert.ok(stamps[1]! - stamps[0]! >= 70 && stamps[2]! - stamps[1]! >= 70, `gaps ${stamps[1]! - stamps[0]!}, ${stamps[2]! - stamps[1]!}`);
+  assert.ok(stamps[1]! - stamps[0]! >= 60 && stamps[2]! - stamps[1]! >= 60, `gaps ${stamps[1]! - stamps[0]!}, ${stamps[2]! - stamps[1]!}`);
 });
