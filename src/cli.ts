@@ -3,11 +3,13 @@
 //   node src/cli.ts discover <name|ats:slug>...  find which ATS a company uses, with sample job titles
 //   node src/cli.ts detect [Name=]<careers-url>...  read which ATS a company's own careers page uses
 //   node src/cli.ts ack <ats> <board>         accept a flagged board's smaller size as the new normal
+//   node src/cli.ts build-site [--force]      build the static website from the public copy (see README, "Website")
 //   node src/cli.ts sample [--n 60] [--family engineering,fde|all] [--format md|jsonl] [--out file]
 //                                             export real descriptions with their tags, to review/tune the ai-dev rule
 //
 // Env: DB_PATH, COMPANIES_PATH, RAW_DIR, RAW_KEEP_DAYS (default 3, 0 = don't keep), HEALTHCHECK_URL, USER_AGENT,
-//      PUBLIC_DB_PATH (read-only copy for the MCP server; default data/public/jobs.public.db, empty string = off)
+//      PUBLIC_DB_PATH (read-only copy for the site and MCP server; default data/public/jobs.public.db, empty string = off)
+//      build-site: PUBLIC_DB_PATH, SITE_DIR (default data/site), SITE_ASSETS_DIR (default site/assets), HEALTHCHECK_URL
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -16,7 +18,8 @@ import { openDb, openDbReadOnly } from "./db.ts";
 import { detect, formatDetect } from "./detect.ts";
 import { discover, formatDiscovery } from "./discover.ts";
 import { createHttp } from "./http.ts";
-import { formatSummary, pingHealthcheck, runAll } from "./run.ts";
+import { formatSummary, pingHealthcheck, pingWith, runAll } from "./run.ts";
+import { buildSite, formatBuildSummary } from "./site/build.ts";
 import { formatSampleJsonl, formatSampleMarkdown, buildSample } from "./sample.ts";
 import { acknowledgeBoard } from "./sync.ts";
 import type { Company } from "./types.ts";
@@ -49,6 +52,7 @@ async function main(): Promise<number> {
       format: { type: "string", default: "md" },
       out: { type: "string" },
       "no-guess": { type: "boolean", default: false },
+      force: { type: "boolean", default: false },
     },
   });
   const [cmd, ...rest] = positionals;
@@ -99,6 +103,27 @@ async function main(): Promise<number> {
     return 0;
   }
 
+  if (cmd === "build-site") {
+    const ping = process.env.HEALTHCHECK_URL;
+    try {
+      const result = buildSite({
+        publicDb: process.env.PUBLIC_DB_PATH || "data/public/jobs.public.db",
+        siteDir: process.env.SITE_DIR ?? "data/site",
+        assetsDir: process.env.SITE_ASSETS_DIR ?? "site/assets",
+        force: values.force === true,
+      });
+      const summary = formatBuildSummary(result);
+      console.log(summary);
+      if (ping) await pingWith(ping, false, summary, USER_AGENT);
+      return 0;
+    } catch (e) {
+      const message = `build-site failed, the live site is unchanged: ${e instanceof Error ? e.message : String(e)}`;
+      console.error(message);
+      if (ping) await pingWith(ping, true, message, USER_AGENT);
+      return 1;
+    }
+  }
+
   if (cmd === "ack") {
     const [ats, board] = rest;
     if (!ats || !board) {
@@ -136,7 +161,7 @@ async function main(): Promise<number> {
     return 0;
   }
 
-  console.error("Usage: cli.ts run | discover <names...> | ack <ats> <board> | sample [--n N] [--family f1,f2|all] [--format md|jsonl] [--out file]");
+  console.error("Usage: cli.ts run | build-site [--force] | discover <names...> | detect <url...> | ack <ats> <board> | sample [--n N] [--family f1,f2|all] [--format md|jsonl] [--out file]");
   return 1;
 }
 

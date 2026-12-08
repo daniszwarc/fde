@@ -191,6 +191,28 @@ export function formatSummary(s: RunSummary): string {
   return lines.join("\n");
 }
 
+/** Healthchecks-style ping: POST `body` to the URL, or to URL/fail when `failed`. Never throws; problems only warn. */
+export async function pingWith(
+  url: string,
+  failed: boolean,
+  body: string,
+  userAgent: string,
+  doFetch: typeof fetch = fetch,
+): Promise<void> {
+  const target = failed ? `${url.replace(/\/+$/, "")}/fail` : url;
+  try {
+    const res = await doFetch(target, {
+      method: "POST",
+      headers: { "User-Agent": userAgent, "Content-Type": "text/plain" },
+      body: body.slice(0, 10_000),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) console.error(`warning: healthcheck ping returned HTTP ${res.status}`);
+  } catch (e) {
+    console.error(`warning: healthcheck ping failed: ${(e as Error).message}`);
+  }
+}
+
 /** Healthchecks-style dead-man's switch: POST the summary to the URL, or to URL/fail when the run failed. */
 export async function pingHealthcheck(
   url: string,
@@ -198,16 +220,5 @@ export async function pingHealthcheck(
   userAgent: string,
   doFetch: typeof fetch = fetch,
 ): Promise<void> {
-  const target = s.status === "fail" ? `${url.replace(/\/+$/, "")}/fail` : url;
-  try {
-    const res = await doFetch(target, {
-      method: "POST",
-      headers: { "User-Agent": userAgent, "Content-Type": "text/plain" },
-      body: formatSummary(s).slice(0, 10_000),
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!res.ok) console.error(`warning: healthcheck ping returned HTTP ${res.status}`);
-  } catch (e) {
-    console.error(`warning: healthcheck ping failed: ${(e as Error).message}`);
-  }
+  await pingWith(url, s.status === "fail", formatSummary(s), userAgent, doFetch);
 }
