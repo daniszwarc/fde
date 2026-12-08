@@ -374,6 +374,8 @@ for (const title of [
   "RTL Design Engineer, AI",
   "AI Hardware Engineer",
   "Semiconductor Test Engineer, AI Accelerators",
+  "Sr. Staff Engineer, AI Datacenter Thermal Management & Control Plane",
+  "Thermal Design Engineer, AI Servers",
 ]) {
   test(`AI + hardware words: "${title}" gets no category`, () => {
     const d = classifyDetailed({ title, body: heavyAi, aiNative: false });
@@ -398,6 +400,8 @@ for (const title of [
   "Machine Learning Engineer, Hardware",
   "Applied Scientist, Chip Design",
   "Generative AI Engineer, Hardware Design",
+  "ML Engineer, Thermal Modeling",
+  "Thermal Model Engineer, AI Systems",
 ]) {
   test(`AI + hardware words with an ML/LLM/model/inference/compiler/kernel/runtime word stays tagged: "${title}"`, () => {
     assert.equal(classify({ title, body: "", aiNative: false }).category, "ai-engineer");
@@ -406,6 +410,7 @@ for (const title of [
 
 test("hardware words alone do not make a title AI, and AI titles without hardware words are unchanged", () => {
   assert.equal(classify({ title: "ASIC Design Engineer", body: "", aiNative: false }).category, null);
+  assert.equal(classify({ title: "Staff Engineer, Thermal Design", body: "", aiNative: false }).category, null);
   for (const title of ["Staff Applied AI Engineer, Operations", "AI Inference Core - Software Integration Engineer", "Senior AI Engineer", "Software Engineer - Voice AI (Inference Runtime)"]) {
     assert.equal(classify({ title, body: "", aiNative: false }).category, "ai-engineer", title);
   }

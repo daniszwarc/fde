@@ -37,9 +37,9 @@ const AI_OTHER =
 const AI_TITLE = new RegExp(`${AI_BARE.source}|${AI_OTHER.source}`);
 
 // Chip and hardware words. With bare "AI" as the only AI signal they mean hardware engineering, not AI engineering.
-// Whole words/phrases only. Deliberately not here: "soc" (security operations centre), "firmware", "thermal", "datacenter".
+// Whole words/phrases only. Deliberately not here: "soc" (security operations centre), "firmware", "datacenter".
 const HARDWARE_TITLE =
-  /\b(chips?|silicon|asics?|fpgas?|rtl|hw|hardware|accelerators?|semiconductors?|vlsi|physical design|design verification)\b/;
+  /\b(chips?|silicon|asics?|fpgas?|rtl|hw|hardware|accelerators?|semiconductors?|vlsi|thermal|physical design|design verification)\b/;
 // Words that show the software side of AI hardware (compilers, kernels, runtimes, inference stacks, models). They keep
 // the title tagged. ML and LLM are already in AI_OTHER, so they never reach this check.
 const AI_SOFTWARE_TITLE = /\b(models?|inference|compilers?|kernels?|runtimes?)\b/;
