@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { AI_BODY_MIN_MENTIONS, aiBodySignal, boilerplateTerms, classify, classifyDetailed, familyOf } from "../src/classify.ts";
+import { AI_BODY_MIN_MENTIONS, AI_BODY_MIN_STRONG, aiBodySignal, boilerplateTerms, classify, classifyDetailed, familyOf } from "../src/classify.ts";
 import { normalizeBoard, type RawJob } from "../src/normalize.ts";
 import { matchLocation } from "../src/location.ts";
 import type { Category, Family } from "../src/types.ts";
@@ -114,7 +114,8 @@ test("ai-company: AI-native companies skip the body check but keep title exclusi
   assert.equal(c("Member of Technical Staff"), "ai-company");
   assert.equal(c("Security Engineer"), null);
   assert.equal(c("Data Engineer"), null);
-  assert.equal(c("Engineering Manager, Inference"), null);
+  assert.equal(c("Engineering Manager, Platform"), null);
+  assert.equal(c("Engineering Manager, Inference"), "ai-engineer"); // an AI title wins over the exclusion list
 });
 
 // ---- family rules ---------------------------------------------------------------------------------------
@@ -299,11 +300,20 @@ test("ai-dev: 'agentic' and 'ai agent' alone no longer qualify, however often th
   assert.equal(d.reason, "below-threshold");
 });
 
-test("ai-dev: weak terms still count toward the totals once one real AI term is present", () => {
+test("ai-dev: one real AI term plus a lot of agent wording is not enough (needs 2 strong mentions)", () => {
   const sig = aiBodySignal(oneStrongPlusAgents);
   assert.equal(sig.strong, 1);
-  assert.ok(sig.mentions >= AI_BODY_MIN_MENTIONS && sig.distinct >= 2);
+  assert.ok(sig.mentions >= AI_BODY_MIN_MENTIONS && sig.distinct >= 2, "passes everything except the strong minimum");
   const d = classifyDetailed({ title: "Staff Frontend Engineer", body: oneStrongPlusAgents, aiNative: false });
+  assert.equal(d.category, null);
+  assert.equal(d.reason, "below-threshold");
+});
+
+test("ai-dev: weak terms still count toward the totals once two real AI mentions are present", () => {
+  const body = oneStrongPlusAgents + " The team also evaluates RAG pipelines.";
+  const sig = aiBodySignal(body);
+  assert.equal(sig.strong, 2);
+  const d = classifyDetailed({ title: "Staff Frontend Engineer", body, aiNative: false });
   assert.equal(d.category, "ai-dev");
   assert.equal(d.reason, "ai-body");
 });
@@ -317,7 +327,8 @@ test("ai-dev: LangGraph and LlamaIndex name the technology, so they are strong t
   const body = "An AI-powered product. The AI agent layer uses LangGraph. Agentic workflows, agentic delivery, AI agents.";
   const sig = aiBodySignal(body);
   assert.ok(sig.terms.langgraph === 1 && sig.strong === 1);
-  assert.equal(classify({ title: "Engineering Team Lead", body, aiNative: false }).category, "ai-dev");
+  assert.equal(classify({ title: "Engineering Team Lead", body, aiNative: false }).category, null); // one strong mention
+  assert.equal(classify({ title: "Engineering Team Lead", body: body + " It also uses LlamaIndex.", aiNative: false }).category, "ai-dev");
   assert.equal(aiBodySignal("We use LlamaIndex and llama-index for retrieval.").terms.llamaindex, 2);
 });
 
@@ -452,4 +463,51 @@ test("'deployment' in other titles does not make an FDE role", () => {
   assert.equal(familyOf("Product Manager, Deployment"), "product-or-program");
   assert.notEqual(familyOf("Software Engineer, Cluster Deployment"), "fde");
   assert.notEqual(familyOf("Deployment Network Manager – Global Data Center Build and Deploy"), "fde");
+});
+
+// ---- "inference" is an AI title word; the ai-dev body rule needs 3 mentions and 2 strong ones --------------
+
+for (const title of [
+  "Software Engineer, GPU Inference",
+  "Staff Software Engineer, Inference Platform",
+  "Senior Backend Engineer, Inference Cloud",
+  "Engineering Manager, Inference Router",
+  "Senior Software Engineer - Node - Search Inference - Platform",
+  "Software Engineer - Dedicated Inference",
+]) {
+  test(`"inference" in the title: "${title}" is ai-engineer`, () => {
+    const d = classifyDetailed({ title, body: "", aiNative: false });
+    assert.equal(d.category, "ai-engineer");
+    assert.equal(d.reason, "ai-title");
+  });
+}
+
+test("'inference' only counts as a whole word, and only in engineering titles", () => {
+  assert.equal(classify({ title: "Product Manager, Inference Platform", body: heavyAi, aiNative: false }).category, null);
+  assert.equal(classify({ title: "Inferences Engineer", body: "", aiNative: false }).category, null);
+  assert.equal(classify({ title: "Software Engineer, Cluster Deployment", body: "", aiNative: false }).category, null);
+});
+
+test("'inference' keeps an AI + hardware title tagged", () => {
+  assert.equal(classify({ title: "AI Chip Inference Engineer", body: "", aiNative: false }).category, "ai-engineer");
+});
+
+test("ai-dev thresholds: 3 mentions, 2 distinct terms, 2 strong mentions", () => {
+  assert.equal(AI_BODY_MIN_MENTIONS, 3);
+  assert.equal(AI_BODY_MIN_STRONG, 2);
+  const run = (body: string) => classifyDetailed({ title: "Backend Developer", body, aiNative: false });
+  // exactly at the thresholds: 2 strong + 1 weak = 3 mentions, 3 distinct terms
+  assert.equal(run("We use an LLM, machine learning, and agentic workflows.").category, "ai-dev");
+  // 2 strong mentions, no third mention
+  assert.equal(run("We use an LLM and machine learning.").category, null);
+  // 3 mentions, 2 distinct, but only 1 strong: the rest is agent wording
+  const oneStrong = run("We use an LLM, agentic workflows, and AI agents.");
+  assert.equal(oneStrong.category, null);
+  assert.equal(oneStrong.signal.strong, 1);
+  // 3 strong mentions of one term is not enough: needs 2 distinct terms
+  assert.equal(run("LLM LLM LLM").category, null);
+});
+
+test("ai-dev: the same term twice plus another strong term qualifies", () => {
+  assert.equal(classify({ title: "Backend Developer", body: "Build on LLM APIs. The LLM layer uses RAG.", aiNative: false }).category, "ai-dev");
 });

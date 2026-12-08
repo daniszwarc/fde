@@ -33,16 +33,16 @@ const INTERN = /\b(intern|internship|co-?op|stagiaire|student|apprentice)\b/;
 const AI_BARE = /\b(ai|ia)\b/;
 // Every other title signal. A title with any of these is AI work whatever else it says.
 const AI_OTHER =
-  /\b(ml|mlops|llms?|genai|machine learning|deep learning|nlp|computer vision|prompt|agentic|ai agents?|generative|artificial intelligence)\b|applied scientist/;
+  /\b(ml|mlops|llms?|genai|machine learning|deep learning|nlp|computer vision|prompt|agentic|ai agents?|generative|artificial intelligence|inference)\b|applied scientist/;
 const AI_TITLE = new RegExp(`${AI_BARE.source}|${AI_OTHER.source}`);
 
 // Chip and hardware words. With bare "AI" as the only AI signal they mean hardware engineering, not AI engineering.
 // Whole words/phrases only. Deliberately not here: "soc" (security operations centre), "firmware", "datacenter".
 const HARDWARE_TITLE =
   /\b(chips?|silicon|asics?|fpgas?|rtl|hw|hardware|accelerators?|semiconductors?|vlsi|thermal|physical design|design verification)\b/;
-// Words that show the software side of AI hardware (compilers, kernels, runtimes, inference stacks, models). They keep
-// the title tagged. ML and LLM are already in AI_OTHER, so they never reach this check.
-const AI_SOFTWARE_TITLE = /\b(models?|inference|compilers?|kernels?|runtimes?)\b/;
+// Words that show the software side of AI hardware (compilers, kernels, runtimes, models). They keep the title tagged.
+// ML, LLM and inference are already in AI_OTHER, so they never reach this check.
+const AI_SOFTWARE_TITLE = /\b(models?|compilers?|kernels?|runtimes?)\b/;
 
 /** "AI" is the only AI signal in the title, and the title is about chips or hardware. */
 const isAiHardwareTitle = (t: string) =>
@@ -68,13 +68,13 @@ const AI_BODY_TERMS: [name: string, re: RegExp][] = [
   ["langchain", /\blangchain\b/g], ["langgraph", /\blanggraph\b/g], ["llamaindex", /\bllama-?index\b/g], ["openai", /\bopenai\b/g], ["anthropic", /\banthropic\b/g],
   ["foundation-model", /\bfoundation models?\b/g], ["machine-learning", /\bmachine learning\b/g],
 ];
-export const AI_BODY_MIN_MENTIONS = 4;
+export const AI_BODY_MIN_MENTIONS = 3;
 export const AI_BODY_MIN_DISTINCT = 2;
 // "agentic" and "ai agent" also describe how a team WORKS (AI coding agents, agent-driven delivery) or what a
 // product secures, so on their own they do not show that the role is AI work. They still count toward the totals,
 // but at least one other term (an LLM, RAG, machine learning...) must be present too.
 export const AI_BODY_WEAK_TERMS: ReadonlySet<string> = new Set(["agentic", "ai-agent"]);
-export const AI_BODY_MIN_STRONG = 1;
+export const AI_BODY_MIN_STRONG = 2;
 
 export type AiSignal = {
   /** Counted toward the ai-dev rule. */
