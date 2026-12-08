@@ -1,0 +1,10 @@
+export const CATEGORIES: string[];
+export type FilterState = { q: string; cat: string; company: string; remote: boolean; interns: boolean };
+export type FilterJob = { category: string; remote: boolean; intern: boolean; company: string; q: string };
+export function defaultState(): FilterState;
+export function normalize(s: string): string;
+export function parseState(search: string): FilterState;
+export function serializeState(state: FilterState): string;
+export function matches(job: FilterJob, state: FilterState): boolean;
+export function hoursSince(iso: string, nowMs: number): number;
+export function formatShowing(template: string, n: number, total: number, words: { one: string; many: string }): string;
