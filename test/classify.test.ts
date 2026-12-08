@@ -278,3 +278,86 @@ test("the discount never changes title-based decisions", () => {
   const d = classifyDetailed({ title: "ML Engineer", body: "", aiNative: false, ignoreTerms: new Set(["llm"]) });
   assert.equal(d.reason, "ai-title");
 });
+
+// ---- round-2 tightening: weak terms, system reliability, deployed engineer ------------------------------
+
+// Real wording from the false positives: AI agents as a way of working, or as something to secure.
+const weakOnly =
+  "The team works in an agentic way. You will lead a squad of AI agents, review agentic code, and run agentic workflows. " +
+  "Production delivery using AI agents is expected.";
+// Okta "Secures AI": one LLM mention plus a lot of agent wording, on a product that is about AI agents.
+const oneStrongPlusAgents =
+  "Work with agent frameworks and AI-facing APIs in the LLM space. The Okta for AI Agents team defines agentic identity " +
+  "for AI agents, and agentic access policies for every agentic workflow.";
+
+test("ai-dev: 'agentic' and 'ai agent' alone no longer qualify, however often they appear", () => {
+  const sig = aiBodySignal(weakOnly);
+  assert.ok(sig.mentions >= AI_BODY_MIN_MENTIONS && sig.distinct >= 2, "would have passed the old rule");
+  assert.equal(sig.strong, 0);
+  const d = classifyDetailed({ title: "Principal Software Engineer, Money Movement", body: weakOnly, aiNative: false });
+  assert.equal(d.category, null);
+  assert.equal(d.reason, "below-threshold");
+});
+
+test("ai-dev: weak terms still count toward the totals once one real AI term is present", () => {
+  const sig = aiBodySignal(oneStrongPlusAgents);
+  assert.equal(sig.strong, 1);
+  assert.ok(sig.mentions >= AI_BODY_MIN_MENTIONS && sig.distinct >= 2);
+  const d = classifyDetailed({ title: "Staff Frontend Engineer", body: oneStrongPlusAgents, aiNative: false });
+  assert.equal(d.category, "ai-dev");
+  assert.equal(d.reason, "ai-body");
+});
+
+test("ai-dev: a body with strong terms only is unchanged (Epic Developer Assistant style)", () => {
+  const body = "Build tools on LLMs. " + "llm ".repeat(8) + "Evaluate RAG pipelines.";
+  assert.equal(classify({ title: "Senior Research Programmer", body, aiNative: false }).category, "ai-dev");
+});
+
+test("ai-dev: LangGraph and LlamaIndex name the technology, so they are strong terms (like LangChain)", () => {
+  const body = "An AI-powered product. The AI agent layer uses LangGraph. Agentic workflows, agentic delivery, AI agents.";
+  const sig = aiBodySignal(body);
+  assert.ok(sig.terms.langgraph === 1 && sig.strong === 1);
+  assert.equal(classify({ title: "Engineering Team Lead", body, aiNative: false }).category, "ai-dev");
+  assert.equal(aiBodySignal("We use LlamaIndex and llama-index for retrieval.").terms.llamaindex, 2);
+});
+
+test("weak terms never change title-based or AI-native decisions", () => {
+  assert.equal(classify({ title: "Senior Agentic AI Developer", body: "", aiNative: false }).category, "ai-engineer");
+  assert.equal(classify({ title: "Backend Developer", body: "", aiNative: true }).category, "ai-company");
+  assert.equal(classify({ title: "Forward Deployed Engineer", body: "", aiNative: false }).category, "fde");
+});
+
+for (const title of ["Senior System Reliability Engineer", "Systems Reliability Engineer", "Staff Site Reliability Engineer", "SRE"]) {
+  test(`ai-dev: "${title}" is excluded like SRE, even with an AI-heavy description`, () => {
+    const d = classifyDetailed({ title, body: heavyAi, aiNative: false });
+    assert.equal(d.category, null);
+    assert.equal(d.reason, "excluded-title");
+  });
+}
+
+test("system reliability exclusion does not touch AI titles or other reliability words", () => {
+  assert.equal(classify({ title: "AI System Reliability Engineer", body: "", aiNative: false }).category, "ai-engineer");
+  assert.equal(classify({ title: "Software Engineer, Reliability of Models", body: heavyAi, aiNative: false }).category, "ai-dev");
+});
+
+for (const title of ["deployed engineer", "Deployed Engineer, Search", "Head of Deployed Engineering", "Senior Deployed Engineer (Canada)"]) {
+  test(`"${title}" is an FDE role`, () => {
+    assert.equal(familyOf(title), "fde");
+    assert.equal(classify({ title, body: "", aiNative: false }).category, "fde");
+  });
+}
+
+// Real titles that contain "deploy" but are not the deployed-engineer role. Their families must not change.
+const notDeployedEngineer: [title: string, family: Family][] = [
+  ["Software Engineer, Cluster Deployment", "engineering"],
+  ["Deployment Network Manager - Global Data Center Build and Deploy", "other"],
+  ["Senior / Staff Research Engineer, Generative AI Deployment", "engineering"],
+  ["Product Manager, Deployment", "product-or-program"],
+  ["Technical Program Manager, Forward Deployed Engineering", "product-or-program"],
+  ["Engineer, Deployed Systems", "engineering"],
+];
+for (const [title, family] of notDeployedEngineer) {
+  test(`"${title}" is not matched by the deployed-engineer rule (stays ${family})`, () => {
+    assert.equal(familyOf(title), family);
+  });
+}

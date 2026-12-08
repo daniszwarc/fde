@@ -8,7 +8,9 @@ import type { Category, Family } from "./types.ts";
 
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-const FDE = /forward[- ]deployed|\bfde\b|deployment (engineer|strategist)|customer engineer.*\b(ai|ml)\b/;
+// "deployed engineer" without "forward" is the same role at some companies (Turbopuffer). Checked against every title
+// on the 54 boards: it adds no other match.
+const FDE = /forward[- ]deployed|\bfde\b|deployment (engineer|strategist)|\bdeployed engineer|customer engineer.*\b(ai|ml)\b/;
 const PRODUCT_PROGRAM =
   /\bproduct (manager|owner|lead|director|operations|marketing)\b|\bprogram manager\b|\bproject manager\b|\btechnical program\b|\bhead of product\b|\bchief of staff\b/;
 const CUSTOMER_FACING = /\b(sales|solutions?|support|customer(?: success| support)?|pre-?sales|field|implementation)\s+(engineer|developer)/;
@@ -32,7 +34,7 @@ const AI_TITLE =
 
 // Titles that never qualify for the weak AI signals (ai-company / ai-dev).
 const WEAK_EXCLUDED =
-  /\b(data engineer\w*|analytics engineer\w*|marketing|qa|quality|test(er|ing)?|sdet|support|sales|solutions?|customer|devops|sre|site reliability|manager|director|head|vp|recruit\w*|network|helpdesk)\b/;
+  /\b(data engineer\w*|analytics engineer\w*|marketing|qa|quality|test(er|ing)?|sdet|support|sales|solutions?|customer|devops|sre|site reliability|systems? reliability|manager|director|head|vp|recruit\w*|network|helpdesk)\b/;
 // Security titles are excluded too, unless they are also about agents, AI or safety
 // ("Safety and Security for Agents" is AI work; "Security Engineer" is not).
 const SECURITY = /\b(security|secops|incident)\b/;
@@ -47,16 +49,23 @@ const AI_BODY_TERMS: [name: string, re: RegExp][] = [
   ["llm", /\bllms?\b/g], ["large-language-model", /\blarge language models?\b/g], ["generative-ai", /\bgenerative ai\b/g],
   ["genai", /\bgenai\b/g], ["rag", /\brag\b/g], ["retrieval-augmented", /\bretrieval[- ]augmented\b/g],
   ["prompt-engineering", /\bprompt engineering\b/g], ["ai-agent", /\bai agents?\b/g], ["agentic", /\bagentic\b/g],
-  ["langchain", /\blangchain\b/g], ["openai", /\bopenai\b/g], ["anthropic", /\banthropic\b/g],
+  ["langchain", /\blangchain\b/g], ["langgraph", /\blanggraph\b/g], ["llamaindex", /\bllama-?index\b/g], ["openai", /\bopenai\b/g], ["anthropic", /\banthropic\b/g],
   ["foundation-model", /\bfoundation models?\b/g], ["machine-learning", /\bmachine learning\b/g],
 ];
 export const AI_BODY_MIN_MENTIONS = 4;
 export const AI_BODY_MIN_DISTINCT = 2;
+// "agentic" and "ai agent" also describe how a team WORKS (AI coding agents, agent-driven delivery) or what a
+// product secures, so on their own they do not show that the role is AI work. They still count toward the totals,
+// but at least one other term (an LLM, RAG, machine learning...) must be present too.
+export const AI_BODY_WEAK_TERMS: ReadonlySet<string> = new Set(["agentic", "ai-agent"]);
+export const AI_BODY_MIN_STRONG = 1;
 
 export type AiSignal = {
   /** Counted toward the ai-dev rule. */
   mentions: number;
   distinct: number;
+  /** Of `mentions`, those that are not AI_BODY_WEAK_TERMS. */
+  strong: number;
   terms: Record<string, number>;
   /** Terms seen but not counted because they are company boilerplate (see boilerplateTerms). */
   discounted: Record<string, number>;
@@ -79,15 +88,17 @@ export function aiBodySignal(body: string, ignore: ReadonlySet<string> = new Set
   const terms: Record<string, number> = {};
   const discounted: Record<string, number> = {};
   let mentions = 0;
+  let strong = 0;
   for (const [name, n] of Object.entries(termCounts(body))) {
     if (ignore.has(name)) {
       discounted[name] = n;
     } else {
       terms[name] = n;
       mentions += n;
+      if (!AI_BODY_WEAK_TERMS.has(name)) strong += n;
     }
   }
-  return { mentions, distinct: Object.keys(terms).length, terms, discounted };
+  return { mentions, distinct: Object.keys(terms).length, strong, terms, discounted };
 }
 
 /**
@@ -152,7 +163,9 @@ export function classifyDetailed(input: {
   if (weakExcluded(t)) return out(null, "excluded-title");
   if (input.aiNative) return out("ai-company", "ai-native-company");
 
-  if (signal.mentions >= AI_BODY_MIN_MENTIONS && signal.distinct >= AI_BODY_MIN_DISTINCT) return out("ai-dev", "ai-body");
+  if (signal.mentions >= AI_BODY_MIN_MENTIONS && signal.distinct >= AI_BODY_MIN_DISTINCT && signal.strong >= AI_BODY_MIN_STRONG) {
+    return out("ai-dev", "ai-body");
+  }
   return out(null, "below-threshold");
 }
 
