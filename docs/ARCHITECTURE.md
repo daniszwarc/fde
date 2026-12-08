@@ -4,12 +4,12 @@ Written from the code in this repo (HEAD `0511d5a`), not from memory. Where the 
 
 ## 1. What the project is
 
-A free website, "Canada AI Jobs", listing AI engineering and Forward Deployed Engineer (FDE) jobs at companies hiring in Canada. It is for job seekers: no signup, no ads, no cookies, no trackers. Every day a cron job pulls the public job-board APIs of a hand-picked list of companies (54 boards in `data/companies.json`), keeps only the Canadian postings, classifies them, records them in SQLite, and regenerates a static website from the result. Visitors only ever touch static files served by nginx.
+A free website, "Canada AI Jobs", listing AI engineering and Forward Deployed Engineer (FDE) jobs at companies hiring in Canada. It is for job seekers: no signup, no ads, no cookies, no trackers. Every day a cron job pulls the public job-board APIs of a hand-picked list of companies (55 boards in `data/companies.json`), keeps only the Canadian postings, classifies them, records them in SQLite, and regenerates a static website from the result. Visitors only ever touch static files served by nginx.
 
 ## 2. Architecture at a glance
 
 ```
- data/companies.json   (54 boards: name, ats, slug, optional aiNative)
+ data/companies.json   (55 boards: name, ats, slug, optional aiNative)
         |
         v
  cron 06:15 UTC --> docker compose run fetcher run                (src/cli.ts "run")
@@ -212,7 +212,7 @@ All commands run from the checkout on the VPS (README uses `/srv/ca-ai-jobs`).
 
 ## Repo notes (where the repo differs from the docs or earlier discussion)
 
-- `README.md` opens with "Greenhouse, Lever and Ashby board APIs" but Workable is implemented and in use (3 boards). It also does not list `detect` among the commands, though it exists in `src/cli.ts`.
+- `README.md` opens with "Greenhouse, Lever and Ashby board APIs" but Workable is implemented and in use (4 boards). It also does not list `detect` among the commands, though it exists in `src/cli.ts`.
 - Every release contains a public `/jobs.json` (company, title, location, url, category, date, and so on) that nginx serves. The README does not mention it. It is also used as the "live job count" for the 50% guard. Check that you want it public.
 - The comment on `openDbReadOnly` in `src/db.ts` talks about WAL and a writable mount. That was true for `jobs.db`, but the public copy is deliberately not WAL, so the advice is outdated for the site and MCP use.
 - `.dockerignore` contains old entries (`fetch.ts`, `companies.json`, `jobs.json`) that match nothing in the build context.
