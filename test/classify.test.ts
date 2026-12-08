@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { AI_BODY_MIN_MENTIONS, AI_BODY_MIN_STRONG, aiBodySignal, boilerplateTerms, classify, classifyDetailed, familyOf } from "../src/classify.ts";
+import { AI_BODY_ALT_MIN_STRONG, AI_BODY_ALT_MIN_WEAK, AI_BODY_MIN_MENTIONS, AI_BODY_MIN_STRONG, aiBodySignal, boilerplateTerms, classify, classifyDetailed, familyOf } from "../src/classify.ts";
 import { normalizeBoard, type RawJob } from "../src/normalize.ts";
 import { matchLocation } from "../src/location.ts";
 import type { Category, Family } from "../src/types.ts";
@@ -300,22 +300,31 @@ test("ai-dev: 'agentic' and 'ai agent' alone no longer qualify, however often th
   assert.equal(d.reason, "below-threshold");
 });
 
-test("ai-dev: one real AI term plus a lot of agent wording is not enough (needs 2 strong mentions)", () => {
+test("ai-dev: weak terms still count toward the totals once one real AI term is present (Okta pattern)", () => {
   const sig = aiBodySignal(oneStrongPlusAgents);
   assert.equal(sig.strong, 1);
-  assert.ok(sig.mentions >= AI_BODY_MIN_MENTIONS && sig.distinct >= 2, "passes everything except the strong minimum");
+  assert.ok(sig.mentions - sig.strong >= AI_BODY_ALT_MIN_WEAK);
   const d = classifyDetailed({ title: "Staff Frontend Engineer", body: oneStrongPlusAgents, aiNative: false });
-  assert.equal(d.category, null);
-  assert.equal(d.reason, "below-threshold");
-});
-
-test("ai-dev: weak terms still count toward the totals once two real AI mentions are present", () => {
-  const body = oneStrongPlusAgents + " The team also evaluates RAG pipelines.";
-  const sig = aiBodySignal(body);
-  assert.equal(sig.strong, 2);
-  const d = classifyDetailed({ title: "Staff Frontend Engineer", body, aiNative: false });
   assert.equal(d.category, "ai-dev");
   assert.equal(d.reason, "ai-body");
+});
+
+test("ai-dev: one strong mention plus agent wording needs at least 2 agent-term mentions", () => {
+  assert.equal(AI_BODY_ALT_MIN_STRONG, 1);
+  assert.equal(AI_BODY_ALT_MIN_WEAK, 2);
+  const run = (body: string) => classifyDetailed({ title: "Backend Developer", body, aiNative: false });
+  assert.equal(run("We use an LLM, agentic workflows, and AI agents.").category, "ai-dev"); // 1 strong + 2 weak
+  assert.equal(run("We use an LLM and agentic workflows.").category, null); // 1 strong + 1 weak: only 2 mentions
+  assert.equal(run("We use an LLM, agentic workflows, and agentic delivery.").category, "ai-dev"); // same term twice counts
+  assert.equal(run("We use agentic workflows, AI agents, and agentic delivery.").category, null); // 0 strong
+  assert.equal(run("We use an LLM. LLM LLM.").category, null); // 3 mentions but one distinct term
+});
+
+test("ai-dev: the Miovision and Money Movement wording (agent terms only, coding tools) stays out", () => {
+  const body = "AI-First Execution & Agentic Workflows. Utilize AI tools and agentic workflows as a primary part of delivery. " +
+    "Break initiatives into work that both engineers and AI agents can execute. Production delivery using agentic coding tools, ideally Claude CLI.";
+  assert.equal(aiBodySignal(body).strong, 0);
+  assert.equal(classify({ title: "Principal Software Engineer, Money Movement", body, aiNative: false }).category, null);
 });
 
 test("ai-dev: a body with strong terms only is unchanged (Epic Developer Assistant style)", () => {
@@ -327,7 +336,7 @@ test("ai-dev: LangGraph and LlamaIndex name the technology, so they are strong t
   const body = "An AI-powered product. The AI agent layer uses LangGraph. Agentic workflows, agentic delivery, AI agents.";
   const sig = aiBodySignal(body);
   assert.ok(sig.terms.langgraph === 1 && sig.strong === 1);
-  assert.equal(classify({ title: "Engineering Team Lead", body, aiNative: false }).category, null); // one strong mention
+  assert.equal(classify({ title: "Engineering Team Lead", body, aiNative: false }).category, "ai-dev"); // LangGraph + 4 agent mentions
   assert.equal(classify({ title: "Engineering Team Lead", body: body + " It also uses LlamaIndex.", aiNative: false }).category, "ai-dev");
   assert.equal(aiBodySignal("We use LlamaIndex and llama-index for retrieval.").terms.llamaindex, 2);
 });
@@ -500,8 +509,8 @@ test("ai-dev thresholds: 3 mentions, 2 distinct terms, 2 strong mentions", () =>
   assert.equal(run("We use an LLM, machine learning, and agentic workflows.").category, "ai-dev");
   // 2 strong mentions, no third mention
   assert.equal(run("We use an LLM and machine learning.").category, null);
-  // 3 mentions, 2 distinct, but only 1 strong: the rest is agent wording
-  const oneStrong = run("We use an LLM, agentic workflows, and AI agents.");
+  // 3 mentions, 2 distinct, 1 strong and only 1 agent mention: 2 mentions in all is below the minimum
+  const oneStrong = run("We use an LLM and agentic workflows.");
   assert.equal(oneStrong.category, null);
   assert.equal(oneStrong.signal.strong, 1);
   // 3 strong mentions of one term is not enough: needs 2 distinct terms

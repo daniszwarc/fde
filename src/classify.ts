@@ -72,9 +72,13 @@ export const AI_BODY_MIN_MENTIONS = 3;
 export const AI_BODY_MIN_DISTINCT = 2;
 // "agentic" and "ai agent" also describe how a team WORKS (AI coding agents, agent-driven delivery) or what a
 // product secures, so on their own they do not show that the role is AI work. They still count toward the totals,
-// but at least one other term (an LLM, RAG, machine learning...) must be present too.
+// but real technology terms (an LLM, RAG, machine learning...) must back them up: either at least
+// AI_BODY_MIN_STRONG mentions of them, or at least AI_BODY_ALT_MIN_STRONG mention plus AI_BODY_ALT_MIN_WEAK agent-term
+// mentions (a product about AI agents that names one technology, e.g. Okta "Secures AI", an agent framework on LangGraph).
 export const AI_BODY_WEAK_TERMS: ReadonlySet<string> = new Set(["agentic", "ai-agent"]);
 export const AI_BODY_MIN_STRONG = 2;
+export const AI_BODY_ALT_MIN_STRONG = 1;
+export const AI_BODY_ALT_MIN_WEAK = 2;
 
 export type AiSignal = {
   /** Counted toward the ai-dev rule. */
@@ -99,6 +103,12 @@ const termCounts = (body: string): Record<string, number> => {
   }
   return out;
 };
+
+/** The title-independent body rule: enough mentions, enough distinct terms, and enough real technology terms. */
+export function bodyPasses(sig: AiSignal): boolean {
+  if (sig.mentions < AI_BODY_MIN_MENTIONS || sig.distinct < AI_BODY_MIN_DISTINCT) return false;
+  return sig.strong >= AI_BODY_MIN_STRONG || (sig.strong >= AI_BODY_ALT_MIN_STRONG && sig.mentions - sig.strong >= AI_BODY_ALT_MIN_WEAK);
+}
 
 export function aiBodySignal(body: string, ignore: ReadonlySet<string> = new Set()): AiSignal {
   const terms: Record<string, number> = {};
@@ -181,9 +191,7 @@ export function classifyDetailed(input: {
   if (weakExcluded(t)) return out(null, "excluded-title");
   if (input.aiNative) return out("ai-company", "ai-native-company");
 
-  if (signal.mentions >= AI_BODY_MIN_MENTIONS && signal.distinct >= AI_BODY_MIN_DISTINCT && signal.strong >= AI_BODY_MIN_STRONG) {
-    return out("ai-dev", "ai-body");
-  }
+  if (bodyPasses(signal)) return out("ai-dev", "ai-body");
   return out(null, "below-threshold");
 }
 
