@@ -212,7 +212,6 @@ All commands run from the checkout on the VPS (README uses `/srv/ca-ai-jobs`).
 
 ## Repo notes (where the repo differs from the docs or earlier discussion)
 
-- `README.md` opens with "Greenhouse, Lever and Ashby board APIs" but Workable is implemented and in use (4 boards). It also does not list `detect` among the commands, though it exists in `src/cli.ts`.
 - Every release contains a public `/jobs.json` (company, title, location, url, category, date, and so on) that nginx serves. The README does not mention it. It is also used as the "live job count" for the 50% guard. Check that you want it public.
 - The comment on `openDbReadOnly` in `src/db.ts` talks about WAL and a writable mount. That was true for `jobs.db`, but the public copy is deliberately not WAL, so the advice is outdated for the site and MCP use.
 - `.dockerignore` contains old entries (`fetch.ts`, `companies.json`, `jobs.json`) that match nothing in the build context.
