@@ -361,3 +361,57 @@ for (const [title, family] of notDeployedEngineer) {
     assert.equal(familyOf(title), family);
   });
 }
+
+// ---- "AI" next to chip or hardware words is not AI-engineering work -------------------------------------
+// Real titles from Tenstorrent: "AI" only names the kind of chip.
+
+for (const title of [
+  "Physical Design Engineer, AI Accelerator IP",
+  "Physical Design Methodology Engineer, AI HW IP",
+  "Staff Design Verification Engineer, AI HW",
+  "Senior ASIC Engineer, AI Silicon",
+  "FPGA Engineer - AI Chips",
+  "RTL Design Engineer, AI",
+  "AI Hardware Engineer",
+  "Semiconductor Test Engineer, AI Accelerators",
+]) {
+  test(`AI + hardware words: "${title}" gets no category`, () => {
+    const d = classifyDetailed({ title, body: heavyAi, aiNative: false });
+    assert.equal(d.family, "engineering");
+    assert.equal(d.category, null);
+    assert.equal(d.reason, "ai-hardware-title");
+  });
+}
+
+test("AI + hardware words: AI-native flag and AI-heavy body do not bring it back", () => {
+  assert.equal(classify({ title: "Staff Design Verification Engineer, AI HW", body: heavyAi, aiNative: true }).category, null);
+});
+
+for (const title of [
+  "ML Compiler Engineer, AI Accelerator",
+  "Kernel Engineer, AI Hardware",
+  "AI Inference Runtime Engineer, Silicon",
+  "Software Engineer, AI Chip Runtime",
+  "Model Performance Engineer, AI Accelerators",
+  "LLM Inference Engineer, AI Hardware",
+  "AI Compiler Engineer, FPGA",
+  "Machine Learning Engineer, Hardware",
+  "Applied Scientist, Chip Design",
+  "Generative AI Engineer, Hardware Design",
+]) {
+  test(`AI + hardware words with an ML/LLM/model/inference/compiler/kernel/runtime word stays tagged: "${title}"`, () => {
+    assert.equal(classify({ title, body: "", aiNative: false }).category, "ai-engineer");
+  });
+}
+
+test("hardware words alone do not make a title AI, and AI titles without hardware words are unchanged", () => {
+  assert.equal(classify({ title: "ASIC Design Engineer", body: "", aiNative: false }).category, null);
+  for (const title of ["Staff Applied AI Engineer, Operations", "AI Inference Core - Software Integration Engineer", "Senior AI Engineer", "Software Engineer - Voice AI (Inference Runtime)"]) {
+    assert.equal(classify({ title, body: "", aiNative: false }).category, "ai-engineer", title);
+  }
+});
+
+test("'hw' and 'chip' match whole words only", () => {
+  assert.equal(classify({ title: "AI Engineer, Chipotle Loyalty", body: "", aiNative: false }).category, "ai-engineer");
+  assert.equal(classify({ title: "AI Engineer, Whwhw", body: "", aiNative: false }).category, "ai-engineer");
+});
