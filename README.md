@@ -1,12 +1,15 @@
 # ca-ai-jobs
 
 Daily snapshot of engineering and Forward Deployed Engineer job postings at Canadian-hiring companies, from public
-Greenhouse, Lever and Ashby board APIs. Stores every Canadian job with a `family` tag; filtering to engineering/FDE
-happens at read time. Interns are flagged (`is_intern`), not dropped.
+Greenhouse, Lever, Ashby and Workable board APIs (four adapters). Stores every Canadian job with a `family` tag;
+filtering to engineering/FDE happens at read time. Interns are flagged (`is_intern`), not dropped.
+
+For how the pieces fit together and why, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). This README covers operations.
 
 ```
 npm test                                  # all tests, no network
 node src/cli.ts discover "Cohere" Clio    # which ATS responds? prints sample titles to confirm the company
+node src/cli.ts detect "Name=https://company.com/careers"   # which ATS does a careers page use? (finds slugs; only the four above can be fetched)
 node src/cli.ts run                       # fetch all boards in data/companies.json, update data/jobs.db
 node src/cli.ts ack ashby cohere          # accept a flagged board's smaller size (see below)
 node src/cli.ts sample --n 60 --out data/sample.md   # real descriptions + tags, to review/tune the ai-dev rule
@@ -57,6 +60,8 @@ fetcher (cron)  ->  data/public/jobs.public.db  ->  site-build  ->  data/site/re
   (`site/assets/app.js`) only shows and hides existing rows; filters live in the URL query string. No cookies, no
   storage, no third-party requests, no external fonts. Text is escaped, links are https only and open the original
   posting in a new tab with `rel="noopener noreferrer"`.
+- Each release also contains a public `/jobs.json` with the same jobs (company, title, location, url, category, dates).
+  nginx serves it to anyone, and `site-build` reads the live copy's count from it for the 50% guard below.
 - Dates are formatted from the data (not the build clock) in America/Toronto, shown as ET.
 - The "Posted" filter hides jobs older than `DEFAULT_AGE_DAYS` (90, in `src/site/config.ts`; the choices are
   `AGE_OPTIONS`) until the visitor picks another window. A job's age is the difference between the date the list sorts
