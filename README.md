@@ -23,7 +23,7 @@ AI signals unless it also names agents, AI or safety.
 
 ```
 # crontab -e   (06:15 UTC daily)
-15 6 * * * cd /srv/ca-ai-jobs && docker compose run --rm fetcher >> data/run.log 2>&1
+15 6 * * * cd /srv/ca-ai-jobs && { docker compose run --rm -T fetcher run ; docker compose run --rm -T site-build ; } >> data/run.log 2>&1
 ```
 Set `HEALTHCHECK_URL` (Healthchecks-style) in the environment to get a ping on success and `<url>/fail` with the
 summary on failure. A run counts as failed if any board is flagged, any board has had no successful fetch for 48h,
@@ -39,6 +39,110 @@ rollback-journal mode (not WAL), checked with `integrity_check` and a row count,
 atomically. If that fails the run is marked failed and the previous copy stays. The MCP container mounts only
 `./data/public` as `:ro` (the directory, not the file, because each run replaces the file by rename) and never sees
 `jobs.db`, `raw/` or `companies.json`. See the commented `mcp` block in `compose.yaml`. Set `PUBLIC_DB_PATH=` to disable.
+
+## Website
+
+A static site, regenerated after every fetch. The web container has no database and no application code: it serves
+files and nothing else.
+
+```
+fetcher (cron)  ->  data/public/jobs.public.db  ->  site-build  ->  data/site/releases/<time>/  <-  web (nginx)
+                    standalone read-only copy       reads only       current -> releases/<time>     serves ./data/site:ro
+```
+
+- `site-build` (`node src/cli.ts build-site`) reads the `site_jobs` view of the public copy, read-only, selecting only
+  the columns it shows. It never reads descriptions, `jobs.db`, `raw/` or `companies.json` (the compose service mounts
+  only `./data/public:ro` and `./data/site`).
+- Every job is rendered into the HTML at build time, so the page works without JavaScript. A small script
+  (`site/assets/app.js`) only shows and hides existing rows; filters live in the URL query string. No cookies, no
+  storage, no third-party requests, no external fonts. Text is escaped, links are https only and open the original
+  posting in a new tab with `rel="noopener noreferrer"`.
+- Dates are formatted from the data (not the build clock) in America/Toronto, shown as ET.
+- The site title, hostname and time zone are in `src/site/config.ts`. Every visible string is in
+  `src/site/strings.en.ts`; a French version is a second file with the same shape.
+
+### One-time VPS preparation
+
+```sh
+cd /srv/ca-ai-jobs
+mkdir -p data/site
+chown -R 1000:1000 data/site     # site-build runs as uid 1000 and writes here
+chmod 755 data/site              # nginx runs as uid 101 and must be able to enter and read it
+```
+
+`site-build` creates every directory as 755 and every file as 644, so the nginx user can read them. If the page
+returns 403, check the mode of `data/site` and of the release directory first.
+
+First deploy, in this order: run the fetcher, run `site-build`, then `docker compose up -d web`. Until a first release
+exists, nginx answers 404 (there is nothing to serve yet).
+
+### Daily cron
+
+One line, two steps, both with `-T` (no TTY under cron). The steps are separated by `;`, not `&&`, on purpose: a
+fetcher run that exits 2 (a flagged or stale board) still leaves a valid public copy, and `site-build` decides for itself
+whether to publish.
+
+```
+15 6 * * * cd /srv/ca-ai-jobs && { docker compose run --rm -T fetcher run ; docker compose run --rm -T site-build ; } >> data/run.log 2>&1
+```
+
+If the fetcher fails, the public copy is not replaced and the site keeps serving the previous release. `site-build`
+also refuses to publish (and exits 1, leaving the live site untouched) when the copy cannot be opened or fails
+`quick_check`, when it has no jobs, or when the job count fell under 50% of the live release. A deliberate drop can be
+published with `docker compose run --rm -T site-build build-site --force`. Visitors see a "may be out of date" notice
+when the data is more than 48 hours old.
+
+`site-build` supports the same optional dead-man's-switch ping as the fetcher: set `SITE_HEALTHCHECK_URL` (compose
+passes it as `HEALTHCHECK_URL`) to get a ping on success and `<url>/fail` with the reason on failure. Empty means no
+ping. No ping is configured today.
+
+### Rollback
+
+Each build is a directory under `data/site/releases/` (the newest 3 are kept) and `data/site/current` is a symlink to
+the live one. To go back to an earlier release:
+
+```sh
+cd /srv/ca-ai-jobs/data/site
+ls releases                                   # e.g. 20261207T061500Z
+ln -sfn releases/20261207T061500Z current.new && mv -Tf current.new current
+```
+
+nginx follows the symlink on the next request, no restart needed. The next daily build publishes a fresh release, so a
+rollback only lasts until then; if the data itself is bad, fix the cause (for example `ack` a flagged board) first.
+
+### Traefik
+
+The `web` service joins the existing `n8n_default` network with these labels: router `fde`, host
+`fde.daniszwarc.cloud`, entrypoint `websecure`, certresolver `mytlschallenge`, service port 8080. No HTTP to HTTPS
+redirect is declared in this file; that is handled (and should be checked) on the VPS, together with the DNS record.
+
+### Run it locally
+
+```sh
+docker compose build fetcher && mkdir -p data/site
+docker compose run --rm -T site-build
+docker run --rm -p 127.0.0.1:8088:8080 --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+  -v "$PWD/data/site":/srv/site:ro -v "$PWD/site/nginx.conf":/etc/nginx/conf.d/default.conf:ro \
+  nginxinc/nginx-unprivileged:1.30.6-alpine
+# open http://127.0.0.1:8088/
+```
+
+Restart the container if you delete and recreate `data/site` (a bind mount keeps pointing at the deleted directory).
+Check the headers with `curl -sI http://127.0.0.1:8088/`.
+
+### Preview image and fonts
+
+`site/assets/og.png` (1200x630) is rendered from `site/og/og.html`. The title and hostname are baked into the image, so
+re-render it after renaming the site:
+
+```sh
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
+  --window-size=1200,630 --screenshot=site/assets/og.png "file://$PWD/site/og/og.html"
+```
+
+Fonts are self-hosted variable WOFF2 files (Latin subset) from the Fontsource packages, one-time downloads kept in
+`site/assets/fonts/` with their SIL Open Font License texts: Newsreader (masthead and company names) and IBM Plex Sans
+(everything else). Both fall back to Georgia and the system UI font if a file fails to load.
 
 ## Tuning the ai-dev rule
 
