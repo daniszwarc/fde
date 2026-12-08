@@ -87,12 +87,12 @@ export type AiSignal = {
   /** Of `mentions`, those that are not AI_BODY_WEAK_TERMS. */
   strong: number;
   terms: Record<string, number>;
-  /** Terms seen but not counted because they are company boilerplate (see boilerplateTerms). */
-  discounted: Record<string, number>;
 };
 
 /** A board needs at least this many postings before boilerplate can be detected. */
 export const MIN_POSTINGS_FOR_BOILERPLATE = 5;
+// Sentences shorter than this (after folding) are never treated as boilerplate: short lines repeat by accident.
+const MIN_BOILERPLATE_SENTENCE = 40;
 
 const termCounts = (body: string): Record<string, number> => {
   const text = fold(body);
@@ -118,34 +118,41 @@ export function bodyIsStronglyAi(sig: AiSignal): boolean {
   return sig.mentions >= AI_BODY_MIN_MENTIONS && sig.distinct >= AI_BODY_MIN_DISTINCT && sig.strong >= AI_BODY_MIN_STRONG;
 }
 
-export function aiBodySignal(body: string, ignore: ReadonlySet<string> = new Set()): AiSignal {
-  const terms: Record<string, number> = {};
-  const discounted: Record<string, number> = {};
+export function aiBodySignal(body: string): AiSignal {
+  const terms = termCounts(body);
   let mentions = 0;
   let strong = 0;
-  for (const [name, n] of Object.entries(termCounts(body))) {
-    if (ignore.has(name)) {
-      discounted[name] = n;
-    } else {
-      terms[name] = n;
-      mentions += n;
-      if (!AI_BODY_WEAK_TERMS.has(name)) strong += n;
-    }
+  for (const [name, n] of Object.entries(terms)) {
+    mentions += n;
+    if (!AI_BODY_WEAK_TERMS.has(name)) strong += n;
   }
-  return { mentions, distinct: Object.keys(terms).length, strong, terms, discounted };
+  return { mentions, distinct: Object.keys(terms).length, strong, terms };
 }
 
+const sentences = (body: string): string[] => body.split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter(Boolean);
+/** Case, accents, punctuation and spacing do not matter when comparing sentences. */
+const sentenceKey = (x: string): string => fold(x).replace(/[^a-z0-9]+/g, " ").trim();
+
 /**
- * AI terms that appear in MORE THAN HALF of a company's current postings are boilerplate ("About us"
- * blurbs), not evidence about one role, and are ignored by the ai-dev rule. Needs at least
- * MIN_POSTINGS_FOR_BOILERPLATE non-empty postings, otherwise nothing is discounted.
+ * Sentences that appear word for word in MORE THAN HALF of a company's current postings ("About us" blurbs, hiring
+ * notices) are boilerplate, not evidence about one role. Needs at least MIN_POSTINGS_FOR_BOILERPLATE non-empty
+ * postings, otherwise nothing is detected. Compare with stripRepeated.
  */
-export function boilerplateTerms(bodies: string[]): Set<string> {
+export function repeatedSentences(bodies: string[]): Set<string> {
   const docs = bodies.filter((b) => b.trim().length > 0);
   if (docs.length < MIN_POSTINGS_FOR_BOILERPLATE) return new Set();
-  const present: Record<string, number> = {};
-  for (const b of docs) for (const name of Object.keys(termCounts(b))) present[name] = (present[name] ?? 0) + 1;
-  return new Set(Object.entries(present).filter(([, n]) => n > docs.length / 2).map(([name]) => name));
+  const seen = new Map<string, number>();
+  for (const d of docs) {
+    for (const key of new Set(sentences(d).map(sentenceKey).filter((k) => k.length >= MIN_BOILERPLATE_SENTENCE))) {
+      seen.set(key, (seen.get(key) ?? 0) + 1);
+    }
+  }
+  return new Set([...seen].filter(([, n]) => n > docs.length / 2).map(([key]) => key));
+}
+
+/** The description without its repeated sentences, one sentence per line. Used for the AI-term counts only. */
+export function stripRepeated(body: string, repeated: ReadonlySet<string>): string {
+  return sentences(body).filter((x) => !repeated.has(sentenceKey(x))).join("\n");
 }
 
 export function familyOf(rawTitle: string): Family {
@@ -182,13 +189,11 @@ export function classifyDetailed(input: {
   title: string;
   body: string;
   aiNative: boolean;
-  /** Terms to discount for this company (see boilerplateTerms). */
-  ignoreTerms?: ReadonlySet<string>;
 }): Detailed {
   const t = fold(input.title);
   const family = familyOf(input.title);
   const isIntern = INTERN.test(t);
-  const signal = aiBodySignal(input.body, input.ignoreTerms);
+  const signal = aiBodySignal(input.body);
   const out = (category: Category, reason: Reason): Detailed => ({ family, category, isIntern, reason, signal });
 
   if (family === "fde") return out("fde", "fde-title");

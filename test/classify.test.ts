@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { AI_BODY_ALT_MIN_STRONG, AI_BODY_ALT_MIN_WEAK, AI_BODY_MIN_MENTIONS, AI_BODY_MIN_STRONG, aiBodySignal, boilerplateTerms, classify, classifyDetailed, familyOf } from "../src/classify.ts";
+import { AI_BODY_ALT_MIN_STRONG, AI_BODY_ALT_MIN_WEAK, AI_BODY_MIN_MENTIONS, AI_BODY_MIN_STRONG, MIN_POSTINGS_FOR_BOILERPLATE, aiBodySignal, classify, classifyDetailed, familyOf, repeatedSentences, stripRepeated } from "../src/classify.ts";
 import { normalizeBoard, type RawJob } from "../src/normalize.ts";
 import { matchLocation } from "../src/location.ts";
 import type { Category, Family } from "../src/types.ts";
@@ -215,38 +215,79 @@ test("security exemption: a security title is kept when it also names agents, AI
   assert.equal(cat("Security Engineer", false, heavyAi), "ai-dev"); // a strongly-AI description overrides the exclusion
 });
 
-// ---- boilerplate discount (decision: terms in most of a company's postings, when it has 5+) -------------------
+// ---- boilerplate removal: sentences repeated verbatim in most of a company's postings (5+) ---------------
 
-const boiler = "About us: we build LLM and generative AI products with OpenAI and Anthropic agents. ";
+const blurb = "About us: we build LLM and generative AI products with OpenAI and Anthropic agents.";
+const nyc =
+  "Notice for New York City Applicants: we may use Automated Employment Decision Tools that use artificial intelligence and machine learning to screen applications.";
 const raw = (id: string, title: string, bodyText: string): RawJob => ({
   id, title, url: `https://x/${id}`, locations: ["Toronto, ON"], postedAt: null, postedAtKind: null, bodyText,
 });
 
-test("boilerplateTerms: needs 5+ postings, and a term must be in MORE than half of them", () => {
-  assert.deepEqual([...boilerplateTerms([boiler, boiler, boiler, boiler])], [], "4 postings: nothing is discounted");
-  const five = [boiler, boiler, boiler, "plain", "plain"]; // 3 of 5 is more than half
-  assert.ok(boilerplateTerms(five).has("llm"));
-  const half = [boiler, boiler, "plain", "plain", "plain", "plain"]; // 2 of 6 is not
-  assert.equal(boilerplateTerms(half).size, 0);
-  const exactlyHalf = [boiler, boiler, boiler, "plain", "plain", "plain"]; // 3 of 6 is exactly half: not more than half
-  assert.equal(boilerplateTerms(exactlyHalf).size, 0);
-  assert.equal(boilerplateTerms(["", "", "", "", "", boiler]).size, 0, "empty bodies do not count as postings");
+test("repeatedSentences: needs 5+ postings, and a sentence must be in MORE than half of them", () => {
+  assert.equal(MIN_POSTINGS_FOR_BOILERPLATE, 5);
+  assert.deepEqual([...repeatedSentences([blurb, blurb, blurb, blurb])], [], "4 postings: nothing is detected");
+  assert.equal(repeatedSentences([blurb, blurb, blurb, "plain", "plain"]).size, 1); // 3 of 5 is more than half
+  assert.equal(repeatedSentences([blurb, blurb, "plain", "plain", "plain", "plain"]).size, 0); // 2 of 6 is not
+  assert.equal(repeatedSentences([blurb, blurb, blurb, "plain", "plain", "plain"]).size, 0); // exactly half is not more than half
+  assert.equal(repeatedSentences(["", "", "", "", "", blurb]).size, 0, "empty bodies do not count as postings");
 });
 
-test("boilerplate is discounted from the signal but still recorded, so the review can see it", () => {
-  const sig = aiBodySignal(boiler + "Also uses RAG.", new Set(["llm", "openai"]));
-  assert.deepEqual(sig.discounted, { llm: 1, openai: 1 });
-  assert.equal(sig.mentions < aiBodySignal(boiler + "Also uses RAG.").mentions, true);
-  assert.ok(sig.terms.rag === 1 && !("llm" in sig.terms));
+test("repeatedSentences: matching ignores case, accents, punctuation and spacing; short sentences are never boilerplate", () => {
+  const bodies = [blurb, blurb.toUpperCase(), "  About us:   we build LLM and generative AI products with OpenAI and Anthropic agents  ", "x", "y"];
+  assert.equal(repeatedSentences(bodies).size, 1);
+  const short = "We use an LLM.";
+  assert.equal(repeatedSentences([short, short, short, short, short]).size, 0);
 });
 
-test("a Greenlight-style board: the company blurb repeated in most postings no longer makes ai-dev", () => {
-  const roleText = "You will automate invoice workflows with UiPath."; // nothing AI about the role itself
+test("repeatedSentences: a sentence repeated inside one posting counts once for that posting", () => {
+  assert.equal(repeatedSentences([`${blurb} ${blurb} ${blurb}`, "plain", "plain", "plain", "plain"]).size, 0);
+});
+
+test("stripRepeated removes only the repeated sentences and keeps the rest in order", () => {
+  const rep = repeatedSentences([blurb, blurb, blurb, "plain", "plain"]);
+  assert.equal(stripRepeated(`${blurb} You will build RAG pipelines. Second line.`, rep), "You will build RAG pipelines.\nSecond line.");
+  assert.equal(stripRepeated("Nothing repeated here at all.", rep), "Nothing repeated here at all.");
+  assert.equal(stripRepeated(blurb, rep), "");
+});
+
+test("an Okta-style hiring notice repeated in every posting is not counted, the role's own AI text is", () => {
+  const own = "You will own the machine learning models behind threat detection. Experience with LLM evaluation is a plus.";
   const raws = [
-    raw("1", "Automation Engineer (RPA)", boiler + roleText),
-    raw("2", "Account Executive", boiler),
-    raw("3", "Customer Success Manager", boiler),
-    raw("4", "Recruiter", boiler),
+    raw("1", "Software Engineer, Threat Detection", `${nyc} ${own}`),
+    raw("2", "Software Engineer, Billing", `${nyc} You will build invoicing.`),
+    raw("3", "Software Engineer, Auth", `${nyc} You will build login flows.`),
+    raw("4", "Software Engineer, Search", `${nyc} You will build search.`),
+    raw("5", "Software Engineer, Mobile", `${nyc} You will build apps.`),
+  ];
+  const { jobs } = normalizeBoard(raws, { aiNative: false });
+  const byId = Object.fromEntries(jobs.map((j) => [j.id, j]));
+  assert.equal(byId["1"]!.aiMentions, 2); // machine learning + LLM, not the notice
+  assert.equal(byId["1"]!.category, null); // 2 mentions: below the 3-mention minimum, but they are counted
+  assert.equal(byId["2"]!.aiMentions, 0);
+  assert.equal(byId["2"]!.aiTerms, null);
+  assert.ok(!jobs.some((j) => j.aiTerms?.includes("~")), "no discounted-term marker any more");
+  assert.match(byId["2"]!.descriptionExcerpt!, /Automated Employment Decision/, "the excerpt keeps the full text");
+});
+
+test("a Greenlight-style board: every posting is about AI agents, in its own words, so nothing is removed", () => {
+  const raws = [
+    raw("1", "Automation Engineer (RPA)", "Build agent workflows on the Claude API with an LLM. Anthropic tool use and OpenAI fallbacks. Ship AI agents."),
+    raw("2", "Agent Developer", "You will write LLM prompts and RAG pipelines. Evaluate OpenAI models against Anthropic ones."),
+    raw("3", "Integration Developer", "Wire an LLM into the ERP. Use LangChain and retrieval-augmented generation for invoices."),
+    raw("4", "Platform Developer", "Run generative AI services. Operate LLM gateways and machine learning endpoints."),
+    raw("5", "Backend Developer", "Build APIs for our AI agents. Use OpenAI embeddings and an LLM for classification."),
+  ];
+  const { jobs } = normalizeBoard(raws, { aiNative: false });
+  assert.deepEqual(jobs.map((j) => j.category), ["ai-dev", "ai-dev", "ai-dev", "ai-dev", "ai-dev"]);
+});
+
+test("the company blurb repeated in most postings does not make ai-dev, and leaves no trace in aiTerms", () => {
+  const raws = [
+    raw("1", "Automation Engineer (RPA)", `${blurb} You will automate invoice workflows with UiPath.`),
+    raw("2", "Account Executive", blurb),
+    raw("3", "Customer Success Manager", blurb),
+    raw("4", "Recruiter", blurb),
     raw("5", "Office Manager", "plain"),
   ];
   const { jobs } = normalizeBoard(raws, { aiNative: false });
@@ -254,31 +295,37 @@ test("a Greenlight-style board: the company blurb repeated in most postings no l
   assert.equal(rpa.category, null);
   assert.equal(rpa.categoryReason, "below-threshold");
   assert.equal(rpa.aiMentions, 0);
-  assert.match(rpa.aiTerms!, /llm:1~/); // discounted terms are kept, marked with ~
+  assert.equal(rpa.aiTerms, null);
 });
 
-test("...but a role whose own text is AI-heavy still qualifies when the boilerplate is discounted", () => {
+test("...but a role whose own text is AI-heavy still qualifies when the blurb is removed", () => {
   const roleText = "You will build RAG pipelines with LangChain, evaluate prompt engineering strategies and ship ai agents.";
   const raws = [
-    raw("1", "Backend Developer", boiler + roleText),
-    raw("2", "Account Executive", boiler),
-    raw("3", "Customer Success Manager", boiler),
-    raw("4", "Recruiter", boiler),
+    raw("1", "Backend Developer", `${blurb} ${roleText}`),
+    raw("2", "Account Executive", blurb),
+    raw("3", "Customer Success Manager", blurb),
+    raw("4", "Recruiter", blurb),
     raw("5", "Office Manager", "plain"),
   ];
   const { jobs } = normalizeBoard(raws, { aiNative: false });
   assert.equal(jobs.find((j) => j.id === "1")!.category, "ai-dev");
 });
 
-test("small boards (under 5 postings) are not discounted", () => {
-  const raws = [raw("1", "Backend Developer", boiler + "x"), raw("2", "Account Executive", boiler), raw("3", "Recruiter", boiler)];
+test("small boards (under 5 postings) are not stripped", () => {
+  const raws = [raw("1", "Backend Developer", `${blurb} x`), raw("2", "Account Executive", blurb), raw("3", "Recruiter", blurb)];
   const { jobs } = normalizeBoard(raws, { aiNative: false });
-  assert.equal(jobs.find((j) => j.id === "1")!.category, "ai-dev"); // blurb alone clears 4 mentions / 2 terms
+  assert.equal(jobs.find((j) => j.id === "1")!.category, "ai-dev"); // the blurb alone clears 3 mentions / 2 strong
 });
 
-test("the discount never changes title-based decisions", () => {
-  const d = classifyDetailed({ title: "ML Engineer", body: "", aiNative: false, ignoreTerms: new Set(["llm"]) });
-  assert.equal(d.reason, "ai-title");
+test("boilerplate removal drops no job and never changes title-based decisions", () => {
+  const raws = [
+    raw("1", "ML Engineer", blurb), raw("2", "Forward Deployed Engineer", blurb), raw("3", "Backend Developer", blurb),
+    raw("4", "Data Scientist", blurb), raw("5", "Account Executive", blurb),
+  ];
+  const { jobs, boardTotal } = normalizeBoard(raws, { aiNative: false });
+  assert.equal(jobs.length, 5);
+  assert.equal(boardTotal, 5);
+  assert.deepEqual(jobs.map((j) => j.categoryReason), ["ai-title", "fde-title", "below-threshold", "family-not-in-scope", "family-not-in-scope"]);
 });
 
 // ---- round-2 tightening: weak terms, system reliability, deployed engineer ------------------------------
