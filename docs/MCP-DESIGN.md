@@ -4,6 +4,8 @@ Status: **designed, approved and built locally; not deployed, not pushed.** Date
 Audience: the project owner. The design sections still show the options that were weighed; each states what was decided
 and how it was built. Section 14 lists what was corrected on the way.
 
+[MCP-EXPLAINED.md](MCP-EXPLAINED.md) is the friendly version of this document.
+
 ## 0. Status, and what was checked
 
 Status (2026-12-09): **built locally. Not deployed, not pushed.** The server is in `src/mcp/`, the image is

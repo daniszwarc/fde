@@ -161,6 +161,8 @@ jobs the website shows. Design, decisions and limits: [docs/MCP-DESIGN.md](docs/
 (`Dockerfile.mcp`) and its own compose service (`mcp`), reads only the public copy (mounted `:ro`), and has **no runtime
 dependencies**.
 
+New to MCP? [docs/MCP-EXPLAINED.md](docs/MCP-EXPLAINED.md) explains this server in plain language.
+
 - Endpoint: `https://fde-mcp.daniszwarc.cloud/mcp` (Streamable HTTP, `POST` only, stateless). It speaks protocol
   2026-07-28 and, statelessly, the 2025 handshake revisions, so current and older clients both work.
 - Try it: `claude mcp add --transport http ca-ai-jobs https://fde-mcp.daniszwarc.cloud/mcp`
