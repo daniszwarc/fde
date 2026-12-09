@@ -36,18 +36,23 @@ A free website, "Canada AI Jobs", listing AI engineering and Forward Deployed En
         |
         v
  nginx (web container, :8080, read-only) --> Traefik (n8n_default network, TLS) --> visitor
+
+ data/public/jobs.public.db  (same copy, mounted :ro)
+        |  one fixed SELECT on site_jobs, held in memory           (src/mcp/data.ts)
+        v
+ mcp container (:8080, read-only, own image) --> Traefik --> AI agents       POST /mcp, no session, no auth
 ```
 
 - The fetcher is the only thing that writes `jobs.db`. Everything downstream gets less and less access: the public copy, then a static folder.
-- Cron runs two separate one-shot containers from the same image. Neither is a daemon. The only long-running container is nginx.
+- Cron runs two separate one-shot containers from the same image. Neither is a daemon. The long-running containers are nginx and the MCP server.
 - Each stage hands over by atomic rename (public copy, release directory, `current` symlink), so a reader never sees half-written data.
 - Failures stop at a stage and leave the previous output in place. The visitor keeps getting yesterday's site.
-- Traefik is not part of this repo. `compose.yaml` only attaches labels to the `web` service and joins the existing external network `n8n_default`.
+- Traefik is not part of this repo. `compose.yaml` only attaches labels to the `web` and `mcp` services and joins the existing external network `n8n_default`.
 
 ## 3. The stack
 
 - **Node 26.13.1, pinned** in `.nvmrc`, `package.json` and the `Dockerfile`. `node:sqlite` is still experimental, so a minor bump could change it. TypeScript runs directly through Node's type stripping, so there is no build step and no `dist/`. Imports carry the `.ts` extension. `tsconfig.json` has `erasableSyntaxOnly`, which forbids TS features that need real compilation (enums, parameter properties).
-- **Dependencies: none at runtime.** Dev only: `typescript` and `@types/node`, used for `npm run typecheck`. Why: nothing to patch or audit, and the image needs no `npm install`. HTTP is built-in `fetch`, tests use `node --test`, arg parsing uses `node:util`.
+- **Dependencies: none at runtime.** Dev only: `typescript` and `@types/node` (for `npm run typecheck`) and `@modelcontextprotocol/client`, pinned, used by one test file to check the MCP server against the official client. Why: nothing to patch or audit, and the image needs no `npm install`. HTTP is built-in `fetch`, tests use `node --test`, arg parsing uses `node:util`.
 - **SQLite via `node:sqlite`.** One writer, one daily batch, a few thousand rows. Why over Postgres: no server to run. Why over `better-sqlite3`: no native module to compile.
 - **Docker image `node:26.13.1-alpine3.24`,** running as the unprivileged `node` user (uid 1000), read-only filesystem, all capabilities dropped. Why: the fetcher parses untrusted third-party data.
 - **nginx: `nginxinc/nginx-unprivileged:1.30.6-alpine`, pinned by digest.** Runs as uid 101 on port 8080, read-only root. Why over a Node server: nothing to exploit at runtime, no code in the serving path.
@@ -116,6 +121,16 @@ Shared types, including the `Family` and `Category` unions. Read this first when
 
 **Misunderstood:** "Updated" is `MAX(last_seen_at)` over all jobs, not the build time. A job's age is measured against that value, so the page never depends on the clock of the builder or the visitor.
 
+### `src/mcp/*` (the MCP server, `Dockerfile.mcp`)
+A public, unauthenticated, read-only MCP server. Full design and the reasons for each choice: `docs/MCP-DESIGN.md`.
+- `main.ts`: entry point of the `mcp` container. Reads `PUBLIC_DB_PATH`, fails fast if the copy cannot be loaded, writes one JSON log line per request.
+- `server.ts`: the HTTP layer. `POST /mcp` only, `/healthz`, Origin check, body and header limits, per-client and global rate limits, an in-flight cap, hardening headers, and a log line with no personal data.
+- `protocol.ts`: JSON-RPC and MCP, with no HTTP in it. Serves protocol 2026-07-28 (no `initialize`; per-request `_meta`; `server/discover`; `Mcp-Method` and `Mcp-Name` headers checked against the body) and, statelessly, 2025-11-25, 2025-06-18 and 2025-03-26.
+- `tools.ts`: `search_jobs`, `get_job`, `list_companies`, `get_stats`, each wrapped in the untrusted-data envelope. `validate.ts` is a strict, table-driven validator that also generates the tools' JSON Schema. `sanitize.ts` cleans every third-party string on the way out.
+- `data.ts`: loads the `site_jobs` view with one fixed `SELECT` into memory, derives provinces (`provincesOf` in `src/location.ts`) and duplicate groups, and swaps the snapshot when the file is replaced. `ratelimit.ts`: token buckets with an injectable clock. `config.ts`: every limit.
+
+**Misunderstood:** nothing is queried per request, so no SQL is ever built from input. The shared `site_jobs` rules are duplicated in `data.ts` rather than shared with `src/site/build.ts`; a parity test keeps them equal. The first version of the design assumed the old `initialize` handshake; the current specification removed it (see section 14 of the design doc).
+
 ### `site/assets/` and `site/nginx.conf`
 - `filter.js` is pure filtering logic (no DOM), unit tested.
 - `app.js` wires it to the DOM.
@@ -127,13 +142,13 @@ Shared types, including the `Family` and `Category` unions. Read this first when
 **Misunderstood:** the page is complete HTML before any JavaScript runs. The filter form is `hidden` until the script starts. The script only shows or hides existing `<li>` rows and keeps state in the URL.
 
 ### `test/`
-17 files, 369 tests, no network (fixtures in `test/fixtures/`). Run with `npm test`. They cover each module, plus the build guards and the age-filter boundaries. **Misunderstood:** tests exist for the filter logic in `site/assets/filter.js` through direct import, but the DOM wiring in `app.js` has no automated test (I verified it by hand in a browser).
+21 files, 442 tests, no network (fixtures in `test/fixtures/`). Run with `npm test`. They cover each module, plus the build guards and the age-filter boundaries. **Misunderstood:** tests exist for the filter logic in `site/assets/filter.js` through direct import, but the DOM wiring in `app.js` has no automated test (I verified it by hand in a browser).
 
 ### `data/`
 Only `companies.json` is tracked (`.gitignore`). The rest is runtime: `jobs.db` (+ `-wal`, `-shm`), `raw/` (gzipped API responses, kept `RAW_KEEP_DAYS`, default 3), `public/`, `site/`. **Misunderstood:** `companies.json` is mounted at runtime, not baked into the image, so editing it needs no rebuild.
 
 ### `Dockerfile`, `compose.yaml`
-One image (`ca-ai-jobs:latest`) used by two services: `fetcher` (default command `run`) and `site-build` (profile `tools`, so `docker compose up` does not start it). `web` is the nginx container. `site-build` mounts `./data/public` read-only and `./data/site` writable, and nothing else. **Misunderstood:** `src/` and `site/assets/` are copied into the image, so any code or default-age change needs `docker compose build` before it takes effect.
+One image (`ca-ai-jobs:latest`) used by two services: `fetcher` (default command `run`) and `site-build` (profile `tools`, so `docker compose up` does not start it). `web` is the nginx container. `Dockerfile.mcp` builds a second, much smaller image for the `mcp` service: the MCP source and three shared files, no fetcher code. `site-build` mounts `./data/public` read-only and `./data/site` writable, and nothing else. **Misunderstood:** `src/` and `site/assets/` are copied into the image, so any code or default-age change needs `docker compose build` before it takes effect.
 
 ### `README.md`
 Operations notes: the cron line, the VPS preparation, rollback, local run. Mostly accurate; see "Repo notes".
@@ -196,7 +211,7 @@ All commands run from the checkout on the VPS (README uses `/srv/ca-ai-jobs`).
 
 ## 8. What is not built, and known limits
 
-- **MCP server:** design only. The `mcp` block in `compose.yaml` is commented out and there is no code for it. The public copy and `openDbReadOnly` exist for it.
+- **MCP server:** built and tested locally, not yet deployed (see `docs/MCP-DESIGN.md`, section 12, for what to check on the VPS after deploying).
 - **ATSs without an adapter:** `signatures.ts` recognises Teamtailor, Workday, SmartRecruiters, Recruitee, BambooHR, Personio, Breezy, Jobvite, iCIMS and Rippling, and `detect` will tell you, but only Greenhouse, Lever, Ashby and Workable can be fetched. Lever's EU region is flagged as unsupported.
 - **Weakest classification areas:**
   - The `ai-dev` rule (generic "Software Engineer" at non-AI-native companies) depends on a keyword threshold over the description, so it can miss or over-include.

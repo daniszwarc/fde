@@ -35,13 +35,13 @@ server: success pings, `/fail` pings with the flagged board in the body, recover
 
 `chown -R 1000:1000 data` once: the container runs as the unprivileged `node` user on a read-only filesystem.
 
-## Public read-only copy (for the future MCP server)
+## Public read-only copy (read by the website and the MCP server)
 
 After every run the fetcher writes `data/public/jobs.public.db` with `VACUUM INTO`: a compacted, standalone copy in
 rollback-journal mode (not WAL), checked with `integrity_check` and a row count, made read-only, and renamed into place
 atomically. If that fails the run is marked failed and the previous copy stays. The MCP container mounts only
 `./data/public` as `:ro` (the directory, not the file, because each run replaces the file by rename) and never sees
-`jobs.db`, `raw/` or `companies.json`. See the commented `mcp` block in `compose.yaml`. Set `PUBLIC_DB_PATH=` to disable.
+`jobs.db`, `raw/` or `companies.json`. See the `mcp` service in `compose.yaml`. Set `PUBLIC_DB_PATH=` to disable.
 
 ## Website
 
@@ -153,6 +153,48 @@ re-render it after renaming the site:
 Fonts are self-hosted variable WOFF2 files (Latin subset) from the Fontsource packages, one-time downloads kept in
 `site/assets/fonts/` with their SIL Open Font License texts: Newsreader (masthead and company names) and IBM Plex Sans
 (everything else). Both fall back to Georgia and the system UI font if a file fails to load.
+
+## MCP server
+
+A public, unauthenticated, **read-only** [MCP](https://modelcontextprotocol.io) server, so AI agents can query the same
+jobs the website shows. Design, decisions and limits: [docs/MCP-DESIGN.md](docs/MCP-DESIGN.md). It is its own image
+(`Dockerfile.mcp`) and its own compose service (`mcp`), reads only the public copy (mounted `:ro`), and has **no runtime
+dependencies**.
+
+- Endpoint: `https://fde-mcp.daniszwarc.cloud/mcp` (Streamable HTTP, `POST` only, stateless). It speaks protocol
+  2026-07-28 and, statelessly, the 2025 handshake revisions, so current and older clients both work.
+- Try it: `claude mcp add --transport http ca-ai-jobs https://fde-mcp.daniszwarc.cloud/mcp`
+- Tools: `search_jobs` (category, company, title text, province, city, remote, interns, age, sort, paging; at most 25 per
+  call), `get_job`, `list_companies`, `get_stats` (call this first: valid filter values, freshness, limits).
+  No descriptions are returned, only structured fields and the posting's `url`.
+- **Everything returned is third-party text.** Every response starts with `"trust": "untrusted-third-party-data"` and a
+  notice, text is sanitised and length-capped, and the server has no tool that writes or acts. A model can still be
+  influenced by text it reads, so a client that gives the model other powerful tools should treat these results as it
+  would any web page.
+- Duplicates are never hidden: when other listed jobs share a job's company, title, locations and day, `duplicate_hint`
+  says so. They may be one posting listed twice or separate openings.
+- Limits: 25 results per call, about one tool call per second sustained per client (burst 20), 8 KiB requests. Anyone who
+  wants every job should download [`/jobs.json`](https://fde.daniszwarc.cloud/jobs.json), which stays public.
+- Logs hold counts, tool names and argument *names* only: no addresses, headers or argument values.
+
+```sh
+docker compose build mcp && docker compose up -d mcp        # on the VPS, after the fetcher has written the public copy
+docker compose logs -f mcp                                  # one JSON line per request
+npm test                                                    # includes the MCP tests and the official-client conformance test
+```
+
+Run it locally (the data directory must exist: run the fetcher once, or point at any public copy):
+
+```sh
+docker build -f Dockerfile.mcp -t ca-ai-jobs-mcp .
+docker run --rm -p 127.0.0.1:8081:8080 --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+  -v "$PWD/data/public":/app/public:ro -e PUBLIC_DB_PATH=/app/public/jobs.public.db ca-ai-jobs-mcp
+# MCP endpoint: http://127.0.0.1:8081/mcp     health: http://127.0.0.1:8081/healthz
+```
+
+The server picks up each new daily copy by itself (it notices the file was replaced); a corrupt replacement is ignored and
+the previous data keeps serving. It shares the Docker network `n8n_default` with n8n, which is a documented, accepted risk
+(MCP-DESIGN.md, section 9.4). Official-client test dependency: `@modelcontextprotocol/client` (dev only, never in the image).
 
 ## Tuning the ai-dev rule
 
