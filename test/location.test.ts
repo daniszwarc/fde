@@ -61,3 +61,31 @@ test("empty input", () => {
   assert.deepEqual(matchLocation([]), { canadian: false, remote: false });
   assert.deepEqual(matchLocation([""]), { canadian: false, remote: false });
 });
+
+// ---- provincesOf (used by the MCP server's province filter) ----------------------------------------------------
+
+import { provincesOf } from "../src/location.ts";
+
+test("provincesOf: names, codes and cities, across several places", () => {
+  assert.deepEqual(provincesOf(["Toronto"]), ["ON"]);
+  assert.deepEqual(provincesOf(["Toronto, ON"]), ["ON"]);
+  assert.deepEqual(provincesOf(["Kitchener-Waterloo, ON; Toronto, ON"]), ["ON"]);
+  assert.deepEqual(provincesOf(["London | New York | Paris | Toronto | Montreal"]), ["ON", "QC"]);
+  assert.deepEqual(provincesOf(["Montréal"]), ["QC"]);
+  assert.deepEqual(provincesOf(["Quebec City, Québec"]), ["QC"]);
+  assert.deepEqual(provincesOf(["Vancouver, British Columbia", "Calgary, AB"]), ["AB", "BC"]);
+  assert.deepEqual(provincesOf(["St. John's, NL"]), ["NL"]);
+  assert.deepEqual(provincesOf(["Halifax"]), ["NS"]);
+});
+
+test("provincesOf: Canada-wide and remote text names no province", () => {
+  for (const l of ["Canada", "Remote (Canada)", "Remote US & Canada", "Europe", "United States | Canada"]) {
+    assert.deepEqual(provincesOf([l]), [], l);
+  }
+});
+
+test("provincesOf: other countries' codes and look-alikes are not provinces", () => {
+  for (const l of ["Vancouver, WA", "Ottawa, IL", "Lima, PE", "Bratislava, SK", "Remote - NL", "Victoria, Australia", "Austin, TX"]) {
+    assert.deepEqual(provincesOf([l]), [], l);
+  }
+});
