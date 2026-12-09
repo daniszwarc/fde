@@ -1,6 +1,7 @@
 # Run once: docker compose run --rm fetcher            (daily, from host cron; see README)
 # Website:      docker compose run --rm -T site-build           (after the fetcher; see README, "Website")
 #               docker compose up -d web
+# MCP server:   docker compose build mcp && docker compose up -d mcp      (see the `mcp` service below)
 # Other commands: docker compose run --rm fetcher discover "Wealthsimple" "Clio"
 #                 docker compose run --rm fetcher ack ashby cohere
 services:
@@ -78,30 +79,66 @@ services:
       - traefik.http.services.fde.loadbalancer.server.port=8080
       # No HTTP to HTTPS redirect is declared here on purpose; it is handled and checked on the VPS.
 
-  # ---- FUTURE: MCP server (design only, not built yet; keep commented out until it exists) ---------------------
-  # mcp:
-  #   image: ca-ai-jobs-mcp:latest
-  #   restart: unless-stopped
-  #   read_only: true
-  #   cap_drop: [ALL]
-  #   security_opt: ["no-new-privileges:true"]
-  #   network_mode: ...           # join only the Traefik network; it needs no outbound internet
-  #   volumes:
-  #     # Mount ONLY the public copy's directory, read-only. Not ./data: jobs.db, raw/ and companies.json stay
-  #     # invisible to this container. Mount the DIRECTORY, not the file: each run replaces the file by rename,
-  #     # and a bind-mounted single file would keep pointing at the old, deleted copy.
-  #     - ./data/public:/app/public:ro
-  #   environment:
-  #     PUBLIC_DB_PATH: /app/public/jobs.public.db
-  #   labels:           # Traefik labels go here once the network name and subdomain are known
-  #     - traefik.enable=true
-  #
-  # MCP rules that follow from this design:
-  #   - open the copy with openDbReadOnly() (src/db.ts); the copy is rollback-journal mode, so it needs no -shm file
-  #     and works on a :ro mount;
-  #   - open per request, or re-open when the file's inode changes, so a new daily copy is picked up;
-  #   - default responses are structured fields only (including last_seen_at); description text is opt-in,
-  #     truncated, plain text and labelled as untrusted third-party content.
+  # ---- MCP server (public, unauthenticated, read-only) ---------------------------------------------------------
+  # Answers agents' queries over Streamable HTTP at https://fde-mcp.daniszwarc.cloud/mcp. It reads ONLY the public copy,
+  # mounted read-only: jobs.db, raw/ and companies.json are invisible to it. Design, limits and tests: docs/MCP-DESIGN.md.
+  #   docker compose build mcp && docker compose up -d mcp
+  # Its own image (Dockerfile.mcp): no fetcher code, no runtime dependencies, nothing to install.
+  mcp:
+    build:
+      context: .
+      dockerfile: Dockerfile.mcp
+    image: ca-ai-jobs-mcp:latest
+    restart: unless-stopped
+    volumes:
+      # Mount the DIRECTORY, not the file: each run replaces the file by rename, and a bind-mounted single file
+      # would keep pointing at the old, deleted copy. The server re-reads the data when the file changes.
+      - ./data/public:/app/public:ro
+    environment:
+      PUBLIC_DB_PATH: /app/public/jobs.public.db
+      PORT: "8080"
+      # Behind Traefik the socket address is Traefik's, so the client is the LAST X-Forwarded-For entry (the one Traefik
+      # appends; earlier entries can be forged). The address is only ever used as an in-memory, keyed hash for rate limits.
+      TRUST_PROXY: "1"
+      MCP_BULK_URL: https://fde.daniszwarc.cloud/jobs.json
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    pids_limit: 64
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "3"
+    # Known residual risk, accepted for v1: this shares n8n_default with n8n and has normal outbound access there.
+    # Nothing in the image makes outbound requests and it holds no secrets. See docs/MCP-DESIGN.md, section 9.4.
+    networks: [n8n_default]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=n8n_default
+      - traefik.http.routers.fde-mcp.rule=Host(`fde-mcp.daniszwarc.cloud`)
+      - traefik.http.routers.fde-mcp.entrypoints=websecure
+      - traefik.http.routers.fde-mcp.tls=true
+      - traefik.http.routers.fde-mcp.tls.certresolver=mytlschallenge
+      - traefik.http.routers.fde-mcp.middlewares=fde-mcp-rl,fde-mcp-inflight,fde-mcp-body
+      - traefik.http.services.fde-mcp.loadbalancer.server.port=8080
+      # Per-client request rate at the edge (the app enforces its own as well). Requests are only counted per client IP.
+      - traefik.http.middlewares.fde-mcp-rl.ratelimit.average=30
+      - traefik.http.middlewares.fde-mcp-rl.ratelimit.period=1m
+      - traefik.http.middlewares.fde-mcp-rl.ratelimit.burst=10
+      # Concurrent requests across all clients.
+      - traefik.http.middlewares.fde-mcp-inflight.inflightreq.amount=20
+      # Reject large bodies before they reach the app (the app caps at the same 8 KiB).
+      - traefik.http.middlewares.fde-mcp-body.buffering.maxrequestbodybytes=8192
+      # As for `web`: no HTTP to HTTPS redirect is declared here on purpose; it is handled and checked on the VPS.
 
 networks:
   n8n_default:

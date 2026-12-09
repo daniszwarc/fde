@@ -1,0 +1,18 @@
+# The public MCP server. A separate image from the fetcher on purpose: it carries only the code it runs (no ATS
+# adapters, no HTTP client, no discovery code), so code that is not in the image cannot be exploited.
+# Zero runtime dependencies and no install step: Node runs the TypeScript directly, as in the main Dockerfile.
+# The base is pinned by digest (the multi-architecture index of node:26.13.1-alpine3.24), like nginx in compose.yaml.
+FROM node:26.13.1-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
+
+ENV NODE_ENV=production
+WORKDIR /app
+COPY package.json ./
+# Only what src/mcp imports: the read-only opener, the location rules, the site's constants, and the server itself.
+COPY src/db.ts src/location.ts ./src/
+COPY src/site/config.ts ./src/site/config.ts
+COPY src/mcp ./src/mcp
+
+# Runs as the unprivileged node user (uid 1000). The only thing it reads is the public copy, mounted read-only.
+USER node
+EXPOSE 8080
+ENTRYPOINT ["node", "--disable-warning=ExperimentalWarning", "src/mcp/main.ts"]
