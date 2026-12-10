@@ -578,6 +578,12 @@ Items 1 to 8 are done. The reload path (item 8) was confirmed on 2026-12-10: aft
    confirm a second machine on another network (a phone on mobile data) is still served. If both are throttled together,
    something forwards a shared address and `TRUST_PROXY=1` needs revisiting. This also confirms that Traefik appends the
    client address as the last `X-Forwarded-For` entry, which the design assumes and I could not see from here.
+
+   *Result, 2026-12-10, from an external IP (the developer's Mac):* 40 sequential `GET` requests to
+   `https://fde-mcp.daniszwarc.cloud/mcp` returned `405` for the first 10, then mostly `429` with an occasional `405` as
+   tokens refilled. That matches the Traefik `ratelimit` of 30 per minute with burst 10. This verifies the **edge limiter
+   only**: the app's per-client limiter (60 per minute, burst 20) is looser than the edge limit, so Traefik trips first and
+   the app limiter was not exercised by this test.
 4. The edge limits work: a 9 KB body gets `413` and a burst over 10 requests gets `429` from Traefik (the `buffering` and
    `ratelimit` middleware labels were untested outside `docker compose config` before this check).
 5. The HTTP-to-HTTPS redirect is handled on the VPS, as for `web` (the compose file declares none on purpose).
