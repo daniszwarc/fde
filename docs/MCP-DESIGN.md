@@ -1,6 +1,6 @@
 # MCP server design (read-only, public, no authentication)
 
-Status: **designed, approved and built locally; not deployed, not pushed.** Date: 2026-12-09.
+Status: **built, pushed and deployed at https://fde-mcp.daniszwarc.cloud/mcp; the VPS checks in section 12 are done.** Date: 2026-12-10.
 Audience: the project owner. The design sections still show the options that were weighed; each states what was decided
 and how it was built. Section 14 lists what was corrected on the way.
 
@@ -8,7 +8,7 @@ and how it was built. Section 14 lists what was corrected on the way.
 
 ## 0. Status, and what was checked
 
-Status (2026-12-09): **built locally. Not deployed, not pushed.** The server is in `src/mcp/`, the image is
+Status (2026-12-10): **built, pushed and deployed.** The server is in `src/mcp/`, the image is
 `Dockerfile.mcp`, the `mcp` service is live in `compose.yaml`, and the tests are `test/mcp-*.test.ts`. Section 14 lists
 what building it and reading the current specification corrected in the first version of this document.
 
@@ -45,7 +45,7 @@ what building it and reading the current specification corrected in the first ve
 what it requires, and section 14 lists what the first version of this document got wrong about it.
 
 **Measured**: the official packages' dependency trees (section 4.2), the image size (section 9.4), and the test results
-(section 11). What is still to be verified on the VPS after deploying is in section 12.
+(section 11). What was verified on the VPS after deploying is in section 12.
 
 ## 1. Decisions at a glance
 
@@ -553,9 +553,9 @@ operations data never leave the server".
 **Not automated:** the container run (read-only filesystem, capability drop, memory) was done by hand against the built
 image, not in the suite, so it needs repeating after changes to `Dockerfile.mcp` or the service.
 
-## 12. Rollout, and what is still to verify
+## 12. Rollout, and what was verified
 
-**Deploy** (not done; nothing has been pushed):
+**Deploy** (done):
 
 ```
 git pull                                   # on the VPS
@@ -565,7 +565,10 @@ docker compose build mcp && docker compose up -d mcp
 `data/` must be readable by uid 1000 (`chown -R 1000:1000 data` is already part of the setup); the public directory is 0755
 and the file 0444.
 
-**To verify on the VPS after deploying**
+**Verified on the VPS after deploying**
+
+Items 1 to 8 are done. The reload path (item 8) was confirmed on 2026-12-10: after the daily cron run, `get_stats` returned
+`data_updated_at` `2026-12-10T11:17:07.992Z` with no restart of the container. Item 9 is a standing note, not a check.
 
 1. `docker compose ps` shows `mcp` healthy, and `docker inspect` shows the read-only root, dropped capabilities and the
    single `:ro` mount.
@@ -576,7 +579,7 @@ and the file 0444.
    something forwards a shared address and `TRUST_PROXY=1` needs revisiting. This also confirms that Traefik appends the
    client address as the last `X-Forwarded-For` entry, which the design assumes and I could not see from here.
 4. The edge limits work: a 9 KB body gets `413` and a burst over 10 requests gets `429` from Traefik (the `buffering` and
-   `ratelimit` middleware labels are untested outside `docker compose config`).
+   `ratelimit` middleware labels were untested outside `docker compose config` before this check).
 5. The HTTP-to-HTTPS redirect is handled on the VPS, as for `web` (the compose file declares none on purpose).
 6. The router name `fde-mcp` and the middleware names are not already used by another container's labels on that Traefik.
 7. A real client works: `claude mcp add --transport http ca-ai-jobs https://fde-mcp.daniszwarc.cloud/mcp`, then ask for
