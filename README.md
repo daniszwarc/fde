@@ -1,6 +1,6 @@
 # ca-ai-jobs
 
-Daily snapshot of engineering and Forward Deployed Engineer job postings at Canadian-hiring companies, from public
+Snapshot, refreshed every 6 hours, of engineering and Forward Deployed Engineer job postings at Canadian-hiring companies, from public
 Greenhouse, Lever, Ashby and Workable board APIs (four adapters). Stores every Canadian job with a `family` tag;
 filtering to engineering/FDE happens at read time. Interns are flagged (`is_intern`), not dropped.
 
@@ -22,14 +22,14 @@ node src/cli.ts sample --n 60 --out data/sample.md   # real descriptions + tags,
 set for `engineering` and `fde`, with the reason stored in `category_reason`. A security title is excluded from the weak
 AI signals unless it also names agents, AI or safety.
 
-## Daily run on the VPS
+## Run every 6 hours on the VPS
 
 ```
-# crontab -e   (06:15 UTC daily)
-15 6 * * * cd /srv/ca-ai-jobs && { docker compose run --rm -T fetcher run ; docker compose run --rm -T site-build ; } >> data/run.log 2>&1
+# crontab -e   (05:17, 11:17, 17:17 and 23:17 UTC)
+17 5,11,17,23 * * * cd /srv/ca-ai-jobs && flock -n /tmp/ca-ai-jobs.lock sh -c 'docker compose run --rm -T fetcher run ; docker compose run --rm -T site-build' >> data/run.log 2>&1
 ```
 Set `HEALTHCHECK_URL` (Healthchecks-style) in the environment to get a ping on success and `<url>/fail` with the
-summary on failure. A run counts as failed if any board is flagged, any board has had no successful fetch for 48h,
+summary on failure. A run counts as failed if any board is flagged, any board has had no successful fetch for 24h,
 or more than 25% of boards errored, or the public copy could not be written. Verified against a real Healthchecks
 server: success pings, `/fail` pings with the flagged board in the body, recovery, and a bad ping URL (warns, never crashes the run).
 
@@ -86,21 +86,35 @@ returns 403, check the mode of `data/site` and of the release directory first.
 First deploy, in this order: run the fetcher, run `site-build`, then `docker compose up -d web`. Until a first release
 exists, nginx answers 404 (there is nothing to serve yet).
 
-### Daily cron
+### Cron (every 6 hours)
 
-One line, two steps, both with `-T` (no TTY under cron). The steps are separated by `;`, not `&&`, on purpose: a
+One line, two steps, both with `-T` (no TTY under cron). `flock -n` on a lock file stops a slow run from overlapping the next one: if the lock is held, the new run is skipped. The steps are separated by `;`, not `&&`, on purpose: a
 fetcher run that exits 2 (a flagged or stale board) still leaves a valid public copy, and `site-build` decides for itself
 whether to publish.
 
 ```
-15 6 * * * cd /srv/ca-ai-jobs && { docker compose run --rm -T fetcher run ; docker compose run --rm -T site-build ; } >> data/run.log 2>&1
+17 5,11,17,23 * * * cd /srv/ca-ai-jobs && flock -n /tmp/ca-ai-jobs.lock sh -c 'docker compose run --rm -T fetcher run ; docker compose run --rm -T site-build' >> data/run.log 2>&1
+```
+
+The log grows with every run, so rotate it:
+
+```
+# /etc/logrotate.d/ca-ai-jobs
+/srv/ca-ai-jobs/data/run.log {
+    weekly
+    rotate 8
+    compress
+    missingok
+    notifempty
+    copytruncate
+}
 ```
 
 If the fetcher fails, the public copy is not replaced and the site keeps serving the previous release. `site-build`
 also refuses to publish (and exits 1, leaving the live site untouched) when the copy cannot be opened or fails
 `quick_check`, when it has no jobs, or when the job count fell under 50% of the live release. A deliberate drop can be
 published with `docker compose run --rm -T site-build build-site --force`. Visitors see a "may be out of date" notice
-when the data is more than 48 hours old.
+when the data is more than 24 hours old.
 
 `site-build` supports the same optional dead-man's-switch ping as the fetcher: set `SITE_HEALTHCHECK_URL` (compose
 passes it as `HEALTHCHECK_URL`) to get a ping on success and `<url>/fail` with the reason on failure. Empty means no
@@ -108,7 +122,7 @@ ping. No ping is configured today.
 
 ### Rollback
 
-Each build is a directory under `data/site/releases/` (the newest 3 are kept) and `data/site/current` is a symlink to
+Each build is a directory under `data/site/releases/` (the newest 8 are kept, about 2 days at 4 builds a day) and `data/site/current` is a symlink to
 the live one. To go back to an earlier release:
 
 ```sh
@@ -117,7 +131,7 @@ ls releases                                   # e.g. 20261207T061500Z
 ln -sfn releases/20261207T061500Z current.new && mv -Tf current.new current
 ```
 
-nginx follows the symlink on the next request, no restart needed. The next daily build publishes a fresh release, so a
+nginx follows the symlink on the next request, no restart needed. The next build (within 6 hours) publishes a fresh release, so a
 rollback only lasts until then; if the data itself is bad, fix the cause (for example `ack` a flagged board) first.
 
 ### Traefik
@@ -194,7 +208,7 @@ docker run --rm -p 127.0.0.1:8081:8080 --read-only --tmpfs /tmp --cap-drop ALL -
 # MCP endpoint: http://127.0.0.1:8081/mcp     health: http://127.0.0.1:8081/healthz
 ```
 
-The server picks up each new daily copy by itself (it notices the file was replaced); a corrupt replacement is ignored and
+The server picks up each new copy by itself (it notices the file was replaced); a corrupt replacement is ignored and
 the previous data keeps serving. It shares the Docker network `n8n_default` with n8n, which is a documented, accepted risk
 (MCP-DESIGN.md, section 9.4). Official-client test dependency: `@modelcontextprotocol/client` (dev only, never in the image).
 

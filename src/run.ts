@@ -10,7 +10,7 @@ import { applyBoardResult, type SyncOutcome } from "./sync.ts";
 import type { BoardRef, Company } from "./types.ts";
 
 /** A board with no successful fetch for this long is "stale", even if nothing is flagged. */
-export const STALE_AFTER_MS = 48 * 3600 * 1000;
+export const STALE_AFTER_MS = 24 * 3600 * 1000;
 /** If more than this share of boards error in one run, the run counts as failed. */
 export const MAX_ERROR_SHARE = 0.25;
 
@@ -170,7 +170,7 @@ export function formatSummary(s: RunSummary): string {
     lines.push("");
   }
   if (s.stale.length > 0) {
-    lines.push(`!! ${s.stale.length} BOARD(S) STALE (no successful fetch in 48h)`);
+    lines.push(`!! ${s.stale.length} BOARD(S) STALE (no successful fetch in 24h)`);
     for (const x of s.stale) lines.push(`   - ${x.ats}/${x.board} (${x.company}): ${x.reason}`);
     lines.push("");
   }

@@ -71,7 +71,7 @@ test("a flag from an earlier run stays in later summaries until acknowledged (ne
   assert.equal(day4.openJobs, 2);
 });
 
-test("a board that keeps erroring becomes stale after 48h and fails the run", async () => {
+test("a board that keeps erroring becomes stale after 24h and fails the run", async () => {
   const db = openDb(":memory:");
   const fleet: Company[] = ["acme", "beta", "gamma", "delta"].map((slug) => ({ name: slug, ats: "ashby", slug }));
   const healthy = { acme: board(1), gamma: board(1), delta: board(1) };

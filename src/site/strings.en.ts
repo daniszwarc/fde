@@ -61,7 +61,7 @@ export const strings: Strings = {
   jobsWord: { one: "job", many: "jobs" },
   companiesWord: { one: "company", many: "companies" },
   updatedLabel: "Updated",
-  staleNotice: "This list was last updated more than 2 days ago, so some jobs may be out of date.",
+  staleNotice: `This list was last updated more than ${SITE.staleAfterHours} hours ago, so some jobs may be out of date.`,
   filtersLabel: "Filter jobs",
   searchLabel: "Search title or company",
   searchPlaceholder: "Search",

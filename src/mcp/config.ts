@@ -41,7 +41,7 @@ export const FIELD_MAX = { title: 200, company: 100, locationSegment: 100, locat
 export const LIST_TTL_MS = 300_000;
 
 /** Same rule as the website's "may be out of date" notice (src/site/config.ts SITE.staleAfterHours; a test keeps them equal). */
-export const STALE_AFTER_HOURS = 48;
+export const STALE_AFTER_HOURS = 24;
 
 export const TRUST_VALUE = "untrusted-third-party-data";
 export const NOTICE =

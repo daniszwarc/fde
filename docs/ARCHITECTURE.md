@@ -4,7 +4,7 @@ Written from the code in this repo (HEAD `3f1d658`), not from memory. Where the 
 
 ## 1. What the project is
 
-A free website, "Canada AI Jobs", listing AI engineering and Forward Deployed Engineer (FDE) jobs at companies hiring in Canada. It is for job seekers: no signup, no ads, no cookies, no trackers. Every day a cron job pulls the public job-board APIs of a hand-picked list of companies (55 boards in `data/companies.json`), keeps only the Canadian postings, classifies them, records them in SQLite, and regenerates a static website from the result. Visitors only ever touch static files served by nginx.
+A free website, "Canada AI Jobs", listing AI engineering and Forward Deployed Engineer (FDE) jobs at companies hiring in Canada. It is for job seekers: no signup, no ads, no cookies, no trackers. Every 6 hours a cron job pulls the public job-board APIs of a hand-picked list of companies (55 boards in `data/companies.json`), keeps only the Canadian postings, classifies them, records them in SQLite, and regenerates a static website from the result. Visitors only ever touch static files served by nginx.
 
 ## 2. Architecture at a glance
 
@@ -12,7 +12,7 @@ A free website, "Canada AI Jobs", listing AI engineering and Forward Deployed En
  data/companies.json   (55 boards: name, ats, slug, optional aiNative)
         |
         v
- cron 06:15 UTC --> docker compose run fetcher run                (src/cli.ts "run")
+ cron 05:17/11:17/17:17/23:17 UTC --> docker compose run fetcher run                (src/cli.ts "run")
         |
         v
  +--- src/run.ts: every board in parallel -------------------------------------------+
@@ -53,7 +53,7 @@ A free website, "Canada AI Jobs", listing AI engineering and Forward Deployed En
 
 - **Node 26.13.1, pinned** in `.nvmrc`, `package.json` and the `Dockerfile`. `node:sqlite` is still experimental, so a minor bump could change it. TypeScript runs directly through Node's type stripping, so there is no build step and no `dist/`. Imports carry the `.ts` extension. `tsconfig.json` has `erasableSyntaxOnly`, which forbids TS features that need real compilation (enums, parameter properties).
 - **Dependencies: none at runtime.** Dev only: `typescript` and `@types/node` (for `npm run typecheck`) and `@modelcontextprotocol/client`, pinned, used by one test file to check the MCP server against the official client. Why: nothing to patch or audit, and the image needs no `npm install`. HTTP is built-in `fetch`, tests use `node --test`, arg parsing uses `node:util`.
-- **SQLite via `node:sqlite`.** One writer, one daily batch, a few thousand rows. Why over Postgres: no server to run. Why over `better-sqlite3`: no native module to compile.
+- **SQLite via `node:sqlite`.** One writer, one batch every 6 hours, a few thousand rows. Why over Postgres: no server to run. Why over `better-sqlite3`: no native module to compile.
 - **Docker image `node:26.13.1-alpine3.24`,** running as the unprivileged `node` user (uid 1000), read-only filesystem, all capabilities dropped. Why: the fetcher parses untrusted third-party data.
 - **nginx: `nginxinc/nginx-unprivileged:1.30.6-alpine`, pinned by digest.** Runs as uid 101 on port 8080, read-only root. Why over a Node server: nothing to exploit at runtime, no code in the serving path.
 - **Traefik** (already on the VPS) terminates TLS and routes `Host(fde.daniszwarc.cloud)`. Why over adding certbot to nginx: it already exists and handles certificates.
@@ -77,7 +77,7 @@ Pure functions. `familyOf(title)` gives the role family. `classifyDetailed` give
 HTML to plain text (entity decoding, tag stripping, two passes) and `excerpt` (1500 characters on a word boundary). **Misunderstood:** descriptions are stored, but only as a capped plain-text excerpt, and the website never reads them.
 
 ### `src/http.ts` and `src/netguard.ts`
-`createHttp` is the only network layer: `getJson` for ATS APIs, `getPage` for `detect`. Per-host rate limit, 20 s timeout, up to 2 retries on 429/502/503/504 and network errors, `Retry-After` honoured (capped at 60 s). `netguard.ts` refuses private, loopback and metadata addresses for `getPage`, checked at every redirect hop. **Misunderstood:** the guard protects `detect` (which fetches arbitrary URLs), not the daily run (which only calls fixed vendor hosts). The code comments admit a DNS-rebinding gap.
+`createHttp` is the only network layer: `getJson` for ATS APIs, `getPage` for `detect`. Per-host rate limit, 20 s timeout, up to 2 retries on 429/502/503/504 and network errors, `Retry-After` honoured (capped at 60 s). `netguard.ts` refuses private, loopback and metadata addresses for `getPage`, checked at every redirect hop. **Misunderstood:** the guard protects `detect` (which fetches arbitrary URLs), not the scheduled run (which only calls fixed vendor hosts). The code comments admit a DNS-rebinding gap.
 
 ### `src/db.ts`
 Schema as an append-only list of migrations, tracked by `PRAGMA user_version`. Tables: `runs`, `boards`, `jobs`, `board_runs`; plus the view `site_jobs`. `openDb` migrates and enables WAL. `openDbReadOnly` is for consumers. **Misunderstood:** never edit an old migration, only append. `site_jobs` is "open AND family in (engineering, fde) AND category not null", and it includes interns (the page hides them by default).
@@ -93,7 +93,7 @@ Orchestrates one run: dedupe companies, start a run row, fetch all boards concur
 
 ### `src/cli.ts`
 The single entry point (`node src/cli.ts <command>`). Config comes from environment variables. Commands:
-- `run`: the daily fetch. Exit 0 if ok, 2 if the run is a "fail".
+- `run`: the scheduled fetch (every 6 hours). Exit 0 if ok, 2 if the run is a "fail".
 - `build-site [--force]`: exit 0 or 1.
 - `ack <ats> <board>`: accept a flagged board's new size.
 - `discover <name...>`: try slug guesses on all four ATSs and show sample titles.
@@ -103,7 +103,7 @@ The single entry point (`node src/cli.ts <command>`). Config comes from environm
 It also validates `companies.json` (slugs must be URL-safe). **Misunderstood:** exit code 2 means "needs attention", not "crashed". The public copy is still valid.
 
 ### `src/detect.ts`, `src/signatures.ts`, `src/discover.ts`
-Tooling for adding companies, not part of the daily run. `signatures.ts` is a data-driven table of regexes that find ATS URLs in a page. `detect` scans a careers page and up to 3 same-site careers links. `discover` guesses slugs from a name. **Misunderstood:** `discover` results are guesses. Compare the sample titles (and the Greenhouse board name) with the company you meant. `signatures.ts` recognises 14 vendors, but only four have adapters.
+Tooling for adding companies, not part of the scheduled run. `signatures.ts` is a data-driven table of regexes that find ATS URLs in a page. `detect` scans a careers page and up to 3 same-site careers links. `discover` guesses slugs from a name. **Misunderstood:** `discover` results are guesses. Compare the sample titles (and the Greenhouse board name) with the company you meant. `signatures.ts` recognises 14 vendors, but only four have adapters.
 
 ### `src/sample.ts`
 Deterministic review sample (hash order, no randomness) in four groups: tagged `ai-dev`, near-misses, excluded-but-AI-heavy, clear negatives. Output is labelled untrusted text. **Misunderstood:** it only samples jobs decided by the body rule (`ai-body`, `below-threshold`, `excluded-title`), not FDE or AI-native ones.
@@ -153,9 +153,27 @@ One image (`ca-ai-jobs:latest`) used by two services: `fetcher` (default command
 ### `README.md`
 Operations notes: the cron line, the VPS preparation, rollback, local run. Mostly accurate; see "Repo notes".
 
-## 5. How one daily run works
+## 5. How one run works (every 6 hours)
 
-1. **Cron** (06:15 UTC) runs `docker compose run --rm -T fetcher run`, then `;` and `docker compose run --rm -T site-build`, all appended to `data/run.log`. The `;` is on purpose: a fetcher exit of 2 should not stop the site build.
+1. **Cron** (05:17, 11:17, 17:17 and 23:17 UTC) runs both steps under `flock -n` on a lock file, so a slow run is never overlapped by the next one. The line is:
+
+   ```
+   17 5,11,17,23 * * * cd /srv/ca-ai-jobs && flock -n /tmp/ca-ai-jobs.lock sh -c 'docker compose run --rm -T fetcher run ; docker compose run --rm -T site-build' >> data/run.log 2>&1
+   ```
+
+   The `;` between the two commands is on purpose: a fetcher exit of 2 should not stop the site build. Both steps append to `data/run.log`; rotate it with logrotate:
+
+   ```
+   # /etc/logrotate.d/ca-ai-jobs
+   /srv/ca-ai-jobs/data/run.log {
+       weekly
+       rotate 8
+       compress
+       missingok
+       notifempty
+       copytruncate
+   }
+   ```
 2. **Load** `companies.json`, validate it, drop duplicate `(ats, slug)`, open `jobs.db` (migrating if needed), insert a `runs` row.
 3. **Fetch** all boards at once. Each request waits for its host's slot (1 per second per host). Failed attempts retry up to twice.
 4. **Normalize and classify** each board's postings: Canada filter, family, category, intern flag, remote flag, excerpt, AI-term counts.
@@ -167,10 +185,10 @@ Operations notes: the cron line, the VPS preparation, rollback, local run. Mostl
 10. **nginx** follows the symlink on its next request. No restart.
 
 Failure paths:
-- **A board errors** (network, HTTP error, changed response shape): the outcome is `error`, no job on that board is touched, and its jobs stay visible. The visitor sees nothing different. The run is `fail` only if more than 25% of boards errored, or the board has had no good fetch for 48 hours (then it is "stale").
+- **A board errors** (network, HTTP error, changed response shape): the outcome is `error`, no job on that board is touched, and its jobs stay visible. The visitor sees nothing different. The run is `fail` only if more than 25% of boards errored, or the board has had no good fetch for 24 hours (then it is "stale").
 - **A board returns suspiciously few jobs** (0 jobs, or total or Canadian count under 50% of the last good run, with a baseline of 5 or more): it is flagged. New and still-present jobs are recorded, but nothing is closed. Visitors keep seeing that company's old jobs, including ones that may really be gone, until the board recovers or you `ack` it.
-- **A flagged board:** it stays flagged and listed at the top of every run summary. The run exits 2 and pings `/fail` every day until recovery or `ack`. The site still rebuilds daily. After `ack`, the next run has no baseline, closes what is really gone, and sets a new one.
-- **A corrupt public copy:** two layers. If the copy cannot be written or verified, the old copy stays and the run is a `fail` (exit 2). The site build then republishes the old data. If a bad file reaches `site-build` anyway, it refuses (`quick_check` or unopenable), exits 1, and the live release is untouched. The visitor sees yesterday's site. If the data stays old for more than 48 hours, a "may be out of date" notice appears, but only when JavaScript runs (the notice is `hidden` in the HTML).
+- **A flagged board:** it stays flagged and listed at the top of every run summary. The run exits 2 and pings `/fail` on every run until recovery or `ack`. The site still rebuilds every run. After `ack`, the next run has no baseline, closes what is really gone, and sets a new one.
+- **A corrupt public copy:** two layers. If the copy cannot be written or verified, the old copy stays and the run is a `fail` (exit 2). The site build then republishes the old data. If a bad file reaches `site-build` anyway, it refuses (`quick_check` or unopenable), exits 1, and the live release is untouched. The visitor sees the previous release. If the data stays old for more than 24 hours, a "may be out of date" notice appears, but only when JavaScript runs (the notice is `hidden` in the HTML).
 - **Too few jobs overall:** `site-build` refuses a release with under 50% of the live release's jobs (when the live one had 5 or more), or with zero jobs. `--force` overrides.
 
 ## 6. Key design decisions
@@ -184,7 +202,7 @@ Failure paths:
   - *Boilerplate removal:* a sentence that appears word for word (ignoring case, accents and punctuation) in more than half of a company's postings (needs at least 5 postings, sentences of at least 40 characters) is treated as an "About us" blurb or hiring notice and left out of the AI-term counts. Only that sentence is dropped, so a role's own AI text still counts. The excerpt keeps the full text. `ai_terms` holds only counted terms: the old trailing `~` (a term discounted board-wide) no longer exists, and rows written before this change keep their `~` until the job is next seen.
   - The `category_reason` is stored on every job so the rules can be audited on real data.
 - **Untrusted text.** Every title, company and location is third-party input. Descriptions are reduced to plain text at ingest. The site never selects the description column. Text is stripped of control and bidi characters and escaped. Links must be https with no credentials, and open with `rel="noopener noreferrer"`. The page never uses `innerHTML`, and the script only toggles `hidden` and sets `textContent`. Titles are otherwise shown exactly as written.
-- **Static generation, no runtime server.** The data changes once a day, so rendering once is cheaper and safer than rendering per request. The web container has no database and no application code, so there is nothing to compromise. It also works without JavaScript, and a failed build cannot take the site down.
+- **Static generation, no runtime server.** The data changes every few hours, so rendering once is cheaper and safer than rendering per request. The web container has no database and no application code, so there is nothing to compromise. It also works without JavaScript, and a failed build cannot take the site down.
 - **CSP.** `default-src 'none'` with only `'self'` for script, style, font and image, `connect-src 'none'`, `form-action 'none'`, `frame-ancestors 'none'`. Why: if escaping ever failed, the browser still would not run injected script or call out. The settings the script needs are in a non-executable `<script type="application/json">` block. Headers are declared once at server level, because nginx drops them in any `location` that adds its own.
 - **Least privilege.** `fetcher`: writes only `./data`. `site-build`: reads only `./data/public`, writes only `./data/site`, never sees `jobs.db`, `raw/` or `companies.json`. `web`: reads `./data/site` read-only, no outbound role. All services: read-only root, all capabilities dropped, no-new-privileges, memory limits. The mounts are directories, not files, because a bind-mounted single file or deleted-and-recreated directory keeps pointing at the old inode.
 
@@ -201,7 +219,7 @@ All commands run from the checkout on the VPS (README uses `/srv/ca-ai-jobs`).
 - **Change a classification rule.** Edit `src/classify.ts` (regexes at the top, thresholds `AI_BODY_MIN_MENTIONS` and `AI_BODY_MIN_DISTINCT`) and the matching cases in `test/classify.test.ts`. Run `npm test`, then `docker compose build fetcher`. The next `run` re-classifies every job still on a board. Jobs already closed keep their old tags.
 - **Change the age filter default.** Edit `DEFAULT_AGE_DAYS` (must be one of `AGE_OPTIONS`) in `src/site/config.ts`, then `docker compose build`, then `docker compose run --rm -T site-build`. The hidden rows in the HTML are decided at build time, so a rebuild of the site is required.
 - **Review what the classifier decided.** `docker compose run --rm fetcher sample --n 60 --out data/sample.md` writes real descriptions next to their tags. Treat the text as untrusted. For ad hoc questions, `jobs.db` is a plain SQLite file; query `category`, `category_reason`, `ai_terms` (use the `sqlite3` CLI if installed on the VPS, I did not check).
-- **Roll back a bad site release.** `ls data/site/releases`, then `ln -sfn releases/<id> current.new && mv -Tf current.new current` inside `data/site` (`mv -T` is GNU, fine on Linux). nginx follows on the next request. The next daily build replaces it, so fix the cause first.
+- **Roll back a bad site release.** `ls data/site/releases` (the newest 8 are kept, about 2 days at 4 builds a day), then `ln -sfn releases/<id> current.new && mv -Tf current.new current` inside `data/site` (`mv -T` is GNU, fine on Linux). nginx follows on the next request. The next build (within 6 hours) replaces it, so fix the cause first.
 - **Read the logs.**
   - `data/run.log`: the per-run summary, problems first, marked `!!`. The repo does not rotate it.
   - Per-board history is in the database: tables `runs` and `board_runs` (outcome, detail, counts, inserted, closed).

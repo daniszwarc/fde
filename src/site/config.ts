@@ -8,7 +8,7 @@ export const SITE = {
   /** Dates are shown in this zone, formatted from the data's own timestamps (never the build clock). */
   timeZone: "America/Toronto",
   /** Visitors see a "may be out of date" notice when the data is older than this. */
-  staleAfterHours: 48,
+  staleAfterHours: 24,
 } as const;
 
 /** Age filter ("Posted"): the choices offered, in days. "Any time" is always offered as well. */
@@ -24,6 +24,6 @@ export const BUILD = {
   minShareOfPrevious: 0.5,
   /** The share rule only applies once the live release had at least this many jobs. */
   minBaseline: 5,
-  /** Releases kept on disk for rollback. */
-  keepReleases: 3,
+  /** Releases kept on disk for rollback: 8 builds at 4 a day is about 2 days. */
+  keepReleases: 8,
 } as const;

@@ -48,7 +48,7 @@ You type in Claude Code: "find forward deployed engineer jobs in Ontario". This 
    third-party text.
 7. The **client** hands the result to the host, and the model writes the final reply from it.
 
-Where the data comes from: a daily cron job on the VPS fetches the public job-board APIs, writes
+Where the data comes from: a cron job on the VPS (every 6 hours) fetches the public job-board APIs, writes
 `data/public/jobs.public.db` (read-only, mode 0444) and rebuilds the website. The MCP server loads that file
 once into memory and reloads it when the file's inode or modification time changes. It never reads the
 private database.

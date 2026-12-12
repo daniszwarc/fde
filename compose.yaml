@@ -1,4 +1,4 @@
-# Run once: docker compose run --rm fetcher            (daily, from host cron; see README)
+# Run once: docker compose run --rm fetcher            (every 6 hours, from host cron; see README)
 # Website:      docker compose run --rm -T site-build           (after the fetcher; see README, "Website")
 #               docker compose up -d web
 # MCP server:   docker compose build mcp && docker compose up -d mcp      (see the `mcp` service below)

@@ -122,15 +122,18 @@ test("files are world-readable (the web container runs as a different user)", ()
   }
 });
 
-test("rebuilding switches `current` atomically and keeps only the newest 3 releases (and the live one)", () => {
+test("rebuilding switches `current` atomically and keeps only the newest 8 releases (and the live one)", () => {
   const w = workspace(many(6));
   try {
-    for (let i = 0; i < 5; i++) buildSite({ publicDb: w.publicDb, siteDir: w.siteDir, assetsDir: ASSETS, now: at(`2026-12-0${i + 1}T06:00:00Z`) });
-    assert.deepEqual(readdirSync(join(w.siteDir, "releases")).sort(), ["20261203T060000Z", "20261204T060000Z", "20261205T060000Z"]);
-    assert.equal(readlinkSync(join(w.siteDir, "current")), join("releases", "20261205T060000Z"));
+    for (let i = 0; i < 10; i++) buildSite({ publicDb: w.publicDb, siteDir: w.siteDir, assetsDir: ASSETS, now: at(`2026-12-${String(i + 1).padStart(2, "0")}T06:00:00Z`) });
+    assert.deepEqual(
+      readdirSync(join(w.siteDir, "releases")).sort(),
+      [3, 4, 5, 6, 7, 8, 9, 10].map((d) => `202612${String(d).padStart(2, "0")}T060000Z`),
+    );
+    assert.equal(readlinkSync(join(w.siteDir, "current")), join("releases", "20261210T060000Z"));
     // Two builds in the same second do not collide.
-    const r = buildSite({ publicDb: w.publicDb, siteDir: w.siteDir, assetsDir: ASSETS, now: at("2026-12-05T06:00:00Z") });
-    assert.equal(r.releaseId, "20261205T060000Z-1");
+    const r = buildSite({ publicDb: w.publicDb, siteDir: w.siteDir, assetsDir: ASSETS, now: at("2026-12-10T06:00:00Z") });
+    assert.equal(r.releaseId, "20261210T060000Z-1");
   } finally {
     w.cleanup();
   }

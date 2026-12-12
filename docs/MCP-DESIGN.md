@@ -98,7 +98,7 @@ snapshot and count the failure (`reloadFailures`). A bad file is not retried unt
 the directory is mounted rather than the file.
 
 **Freshness in every response.** Each response carries `data_updated_at` (newest `last_seen_at`) and `stale: true` when
-it is older than `SITE.staleAfterHours` (48), the same rule the website uses.
+it is older than `SITE.staleAfterHours` (24), the same rule the website uses.
 
 ### 2.3 One projection, shared with the site
 
@@ -567,7 +567,7 @@ and the file 0444.
 
 **Verified on the VPS after deploying**
 
-Items 1 to 8 are done. The reload path (item 8) was confirmed on 2026-12-10: after the daily cron run, `get_stats` returned
+Items 1 to 8 are done. The reload path (item 8) was confirmed on 2026-12-10: after a cron run, `get_stats` returned
 `data_updated_at` `2026-12-10T11:17:07.992Z` with no restart of the container. Item 9 is a standing note, not a check.
 
 1. `docker compose ps` shows `mcp` healthy, and `docker inspect` shows the read-only root, dropped capabilities and the
@@ -590,7 +590,7 @@ Items 1 to 8 are done. The reload path (item 8) was confirmed on 2026-12-10: aft
 6. The router name `fde-mcp` and the middleware names are not already used by another container's labels on that Traefik.
 7. A real client works: `claude mcp add --transport http ca-ai-jobs https://fde-mcp.daniszwarc.cloud/mcp`, then ask for
    forward deployed engineer jobs in Ontario; or the MCP Inspector.
-8. After the next daily cron run, `get_stats` shows a new `data_updated_at` without restarting the container (the reload path).
+8. After the next cron run, `get_stats` shows a new `data_updated_at` without restarting the container (the reload path).
 9. Traefik's access log is still off (it is static configuration, so a Traefik restart with a changed config would turn it on).
 
 **Left open, none blocking**
