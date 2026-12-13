@@ -52,11 +52,11 @@ export type Strings = {
 export const strings: Strings = {
   documentTitle: `${SITE.title}: forward deployed and AI engineering jobs in Canada`,
   metaDescription:
-    "A free, daily-updated list of forward deployed engineer and AI engineering jobs at companies hiring in Canada. No signup, no ads.",
+    `A free list of forward deployed engineer and AI engineering jobs at companies hiring in Canada, updated every ${SITE.refreshEveryHours} hours. No signup, no ads.`,
   shareTitle: SITE.title,
   heading: SITE.title,
   tagline: "Forward deployed and AI engineering jobs at companies hiring in Canada.",
-  sub: "Free. No signup, no ads, no tracking. Updated every day.",
+  sub: `Free. No signup, no ads, no tracking. Updated every ${SITE.refreshEveryHours} hours.`,
   skipToJobs: "Skip to jobs",
   jobsWord: { one: "job", many: "jobs" },
   companiesWord: { one: "company", many: "companies" },
@@ -102,7 +102,7 @@ export const strings: Strings = {
   remoteBadge: "Remote",
   internBadge: "Internship",
   opensInNewTab: "opens in a new tab",
-  footerFetch: "Jobs are fetched once a day from the public career boards of the companies listed here.",
+  footerFetch: `Jobs are fetched every ${SITE.refreshEveryHours} hours from the public career boards of the companies listed here.`,
   footerApply:
     "Always apply on the company's own site: every link goes to the original posting, and a job can change or close before the next update.",
   footerPrivacy: "No accounts, no ads, no cookies and no trackers.",

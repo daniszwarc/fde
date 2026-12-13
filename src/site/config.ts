@@ -7,6 +7,8 @@ export const SITE = {
   language: "en",
   /** Dates are shown in this zone, formatted from the data's own timestamps (never the build clock). */
   timeZone: "America/Toronto",
+  /** How often the cron refreshes the data (README: 17 5,11,17,23 * * *). Only used for visitor-facing copy. */
+  refreshEveryHours: 6,
   /** Visitors see a "may be out of date" notice when the data is older than this. */
   staleAfterHours: 24,
 } as const;
